@@ -1,0 +1,12 @@
+# Source bundles are release artifacts; Linguist cannot inspect their contents.
+*.tar.gz linguist-vendored
+
+# Repository artwork is not source code.
+*.png linguist-generated
+*.jpg linguist-generated
+*.jpeg linguist-generated
+*.gif linguist-generated
+*.webp linguist-generated
+
+# Documentation is intentionally excluded from language percentages.
+*.md linguist-documentation
