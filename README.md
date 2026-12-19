@@ -55,3 +55,8 @@ Android release build:
 No license file is currently present. Until the owner selects one, the project should be treated as all rights reserved. See [license options](docs/LICENSE_OPTIONS.md).
 
 This is a beta project; build requirements and supported providers may change between releases.
+
+
+## Community
+
+Telegram channel: [@creatorconstructor](https://t.me/creatorconstructor)
