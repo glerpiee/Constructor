@@ -15,36 +15,6 @@
   <a href="https://t.me/creatorconstructor"><img src="https://img.shields.io/badge/Telegram-Channel-229ED9?logo=telegram&logoColor=white" alt="Telegram channel"></a>
 </p>
 
-### Constructor в одном экране
-
-<table>
-<tr>
-<td valign="top" width="48%">
-
-**Компоненты**
-
-`shared` → общая логика и UI  
-`app` → Android-клиент  
-`desktopApp` → macOS и Windows  
-`packaging` → установщики и проверки
-
-</td>
-<td valign="top" width="52%">
-
-```mermaid
-flowchart LR
-    Idea[Идея] --> Editor[Визуальный редактор]
-    Editor --> Sim[Симулятор]
-    Sim --> Build[Сборка]
-    Build --> Run[Запуск / VPS]
-```
-
-</td>
-</tr>
-</table>
-
-**Языки проекта:** Kotlin 82% · Python 6% · XML 5% · C/C++ 3% · Swift 1% · Shell 1% · другое 2%
-
 ## Что умеет
 
 - создавать ботов в визуальном редакторе и настраивать команды, ответы и сценарии;
