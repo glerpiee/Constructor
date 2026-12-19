@@ -6,7 +6,6 @@
 
 Конструктор Telegram-ботов с визуальным редактором, симулятором и запуском проектов в одном приложении. Интерфейс рассчитан на быстрый переход от идеи к рабочему боту: создайте проект, настройте команды и сценарии, проверьте ответы в симуляторе и запустите бота локально или на VPS.
 
-<a href="https://t.me/creatorconstructor"><strong>🚀 Перейти в Telegram-канал Constructor</strong></a>
 
 <p>
   <a href="https://github.com/glerpiee/constructor-1.2/releases"><img src="https://img.shields.io/github/downloads/glerpiee/constructor-1.2/total?label=downloads&color=35b800" alt="Downloads"></a>
