@@ -1,6 +1,6 @@
 # Constructor Beta 1.2
 
-<p align="center"><img src="desktopApp/src/main/resources/app_icon.png" width="128" alt="Constructor logo"></p>
+<p align="center"><img src="app_icon.png" width="128" alt="Constructor logo"></p>
 
 ![Constructor Beta 1.2 — обложка](cover.png)
 
