@@ -1,12 +1,49 @@
 # Constructor Beta 1.2
 
-<p align="center"><img src="app_icon.png" width="128" alt="Constructor logo"></p>
+<p align="center"><img src="desktopApp/src/main/resources/app_icon.png" width="128" alt="Constructor logo"></p>
 
 ![Constructor Beta 1.2 — обложка](cover.png)
 
 Конструктор Telegram-ботов с визуальным редактором, симулятором и запуском проектов в одном приложении. Интерфейс рассчитан на быстрый переход от идеи к рабочему боту: создайте проект, настройте команды и сценарии, проверьте ответы в симуляторе и запустите бота локально или на VPS.
 
 <a href="https://t.me/creatorconstructor"><strong>🚀 Перейти в Telegram-канал Constructor</strong></a>
+
+<p>
+  <a href="https://github.com/glerpiee/constructor-1.2/releases"><img src="https://img.shields.io/github/downloads/glerpiee/constructor-1.2/total?label=downloads&color=35b800" alt="Downloads"></a>
+  <a href="https://github.com/glerpiee/constructor-1.2/releases/tag/release-1.2.0"><img src="https://img.shields.io/badge/release-1.2.0-f47721" alt="Release 1.2.0"></a>
+  <a href="https://github.com/glerpiee/constructor-1.2/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Beta-lightgrey" alt="License"></a>
+  <a href="https://t.me/creatorconstructor"><img src="https://img.shields.io/badge/Telegram-Channel-229ED9?logo=telegram&logoColor=white" alt="Telegram channel"></a>
+</p>
+
+### Constructor в одном экране
+
+<table>
+<tr>
+<td valign="top" width="48%">
+
+**Компоненты**
+
+`shared` → общая логика и UI  
+`app` → Android-клиент  
+`desktopApp` → macOS и Windows  
+`packaging` → установщики и проверки
+
+</td>
+<td valign="top" width="52%">
+
+```mermaid
+flowchart LR
+    Idea[Идея] --> Editor[Визуальный редактор]
+    Editor --> Sim[Симулятор]
+    Sim --> Build[Сборка]
+    Build --> Run[Запуск / VPS]
+```
+
+</td>
+</tr>
+</table>
+
+**Языки проекта:** Kotlin 82% · Python 6% · XML 5% · C/C++ 3% · Swift 1% · Shell 1% · другое 2%
 
 ## Что умеет
 
@@ -68,6 +105,14 @@
 - `desktopApp` — Compose Desktop для macOS и Windows;
 - `packaging` — сборка установщиков, launcher и проверка хэшей;
 - `third_party` — исходники, лицензии и зависимости Linux/Termux.
+
+## Быстрые загрузки
+
+| Платформа | Файл |
+|---|---|
+| Android | [BotConstructor.apk](https://github.com/glerpiee/constructor-1.2/releases/download/release-1.2.0/BotConstructor.apk) |
+| macOS | [DMG](https://github.com/glerpiee/constructor-1.2/releases/download/release-1.2.0/BotConstructor-macOS-Universal.dmg) · [PKG](https://github.com/glerpiee/constructor-1.2/releases/download/release-1.2.0/BotConstructor-macOS-Universal.pkg) |
+| Windows x64 | [Installer EXE](https://github.com/glerpiee/constructor-1.2/releases/download/release-1.2.0/BotConstructor-Windows-Universal-Setup.exe) |
 
 ## Платформы
 
