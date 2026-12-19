@@ -26,4 +26,4 @@ Constructor 是一个用于创建 Telegram 机器人的可视化工具，包含�
 
 **glerpiee × GPT** — 产品方向、实现、测试、文档和发布准备。
 
-[Telegram 频道](https://t.me/creatorconstructor) · [版本发布](https://github.com/glerpiee/constructor-1.2/releases)
+
