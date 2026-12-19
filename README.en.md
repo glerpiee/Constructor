@@ -26,4 +26,4 @@ Built with Kotlin, Kotlin Multiplatform, Jetpack Compose Multiplatform, Compose 
 
 **glerpiee × GPT** — product direction, implementation, testing, documentation and release preparation.
 
-[Telegram channel](https://t.me/creatorconstructor) · [Releases](https://github.com/glerpiee/constructor-1.2/releases)
+
