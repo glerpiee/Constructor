@@ -1,3 +1,4 @@
+[![CI](https://github.com/glerpiee/constructor-1.2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/glerpiee/constructor-1.2/actions/workflows/ci.yml)
 # Constructor Beta 1.2
 
 Constructor — визуальный конструктор Telegram-ботов с редактором сценариев, симулятором, просмотром исходного кода и запуском локально или на VPS.
