@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the full silhouette inside the adaptive icon's central safe zone. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="24%" android:insetRight="24%"
+    android:insetTop="29.48%" android:insetBottom="29.48%">
+    <bitmap android:src="@drawable/bot_logo" android:gravity="fill" android:filter="true" />
+</inset>

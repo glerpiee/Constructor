@@ -1,0 +1,74 @@
+// Constructor | Telegram bot in C++20. Edit graph.json or customize route().
+#include "telegram.hpp"
+#include <algorithm>
+#include <chrono>
+#include <iostream>
+#include <regex>
+#include <set>
+#include <thread>
+
+static string normalized(string s) {
+    for (char& ch : s) if (ch>='A' && ch<='Z') ch += 'a'-'A';
+    return s;
+}
+
+static json route(const json& graph, const string& value, bool callback) {
+    string target;
+    if (callback && graph.at("links").contains(value)) target=graph.at("links").at(value);
+    for (const auto& node : graph.at("nodes")) {
+        if (!target.empty()) break;
+        const string type=node.at("type"), pattern=node.at("pattern");
+        if (callback != (type=="CALLBACK_QUERY") || pattern.empty()) continue;
+        if ((type=="CALLBACK_QUERY" && value==pattern) ||
+            (type=="COMMAND" && normalized(value.substr(0,value.find_first_of(" @\t\r\n")))=="/"+normalized(pattern)) ||
+            (type=="TEXT_EXACT" && normalized(value)==normalized(pattern)) ||
+            (type=="TEXT_REGEX" && std::regex_search(value,std::regex(pattern)))) target=node.at("id");
+    }
+    json result=json::array(); std::set<string> seen;
+    while (!target.empty() && seen.insert(target).second && seen.size()<=64) {
+        const auto& nodes=graph.at("nodes");
+        auto item=std::find_if(nodes.begin(),nodes.end(),[&](const json& b){return b.at("id")==target;});
+        if (item==nodes.end()) break;
+        if (item->contains("send")) result.push_back(item->at("send"));
+        target=item->value("next", "");
+    }
+    return result;
+}
+
+int main(int argc, char** argv) {
+    try {
+        std::ifstream source("graph.json"); const json graph=json::parse(source);
+        if (argc==3 && (string(argv[1])=="--test" || string(argv[1])=="--callback")) {
+            std::cout<<route(graph,argv[2],string(argv[1])=="--callback").dump()<<'\n'; return 0;
+        }
+        const auto key=token();
+        if (!std::regex_match(key,std::regex("[0-9]+:[a-zA-Z0-9_-]+"))) {
+            std::cerr<<"Set BOT_TOKEN or use --test /start\n"; return 2;
+        }
+        const auto me=api(key,"getMe",json::object());
+        std::cout<<"Polling @"<<me.value("username","")<<std::endl;
+        if (!graph.at("commands").empty()) api(key,"setMyCommands",{{"commands",graph.at("commands")}});
+        long long offset=0;
+        for (;;) {
+            try {
+                auto updates=api(key,"getUpdates",{{"offset",offset},{"timeout",30},{"allowed_updates",{"message","callback_query"}}});
+                for (const auto& update: updates) {
+                    offset=update.at("update_id").get<long long>()+1;
+                    bool callback=update.contains("callback_query");
+                    const auto& event=callback ? update.at("callback_query") : update;
+                    if (callback) api(key,"answerCallbackQuery",{{"callback_query_id",event.at("id")}});
+                    if (!event.contains("message")) continue;
+                    auto message=event.at("message");
+                    auto replies=route(graph,callback ? event.value("data","") : message.value("text",""),callback);
+                    for (const auto& reply: replies) {
+                        auto payload=reply.at("payload"); payload["chat_id"]=message.at("chat").at("id");
+                        api(key,reply.at("method"),payload);
+                    }
+                }
+            } catch (const std::exception&) {
+                std::cerr<<"Telegram request failed. Retrying in 3 s.\n";
+                std::this_thread::sleep_for(std::chrono::seconds(3));
+            }
+        }
+    } catch (const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }
+}

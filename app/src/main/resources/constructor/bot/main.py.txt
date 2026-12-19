@@ -1,0 +1,95 @@
+"""Telegram bot using Python 3 standard library. Edit graph.json or customize route()."""
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import time
+import urllib.request
+
+HERE = Path(__file__).resolve().parent
+GRAPH = json.loads((HERE / 'graph.json').read_text(encoding='utf-8'))
+NODES = {node['id']: node for node in GRAPH['nodes']}
+
+
+def token():
+    if os.getenv('BOT_TOKEN'):
+        return os.environ['BOT_TOKEN']
+    config = HERE / '.env'
+    if config.exists():
+        for line in config.read_text(encoding='utf-8').splitlines():
+            if line.startswith('BOT_TOKEN='):
+                return line.partition('=')[2].strip().strip('"\'')
+    return ''
+
+
+def route(value, callback=False):
+    target = GRAPH['links'].get(value) if callback else None
+    for node in GRAPH['nodes']:
+        if target:
+            break
+        kind, pattern = node['type'], node['pattern']
+        if callback != (kind == 'CALLBACK_QUERY') or not pattern:
+            continue
+        if ((kind == 'CALLBACK_QUERY' and value == pattern) or
+            (kind == 'COMMAND' and re.split(r'[\s@]', value, 1)[0].lower() == '/' + pattern.lower()) or
+            (kind == 'TEXT_EXACT' and value.casefold() == pattern.casefold()) or
+            (kind == 'TEXT_REGEX' and re.search(pattern, value))):
+            target = node['id']
+    seen, result = set(), []
+    while target in NODES and target not in seen and len(seen) < 64:
+        seen.add(target)
+        current = NODES[target]
+        if 'send' in current:
+            result.append(current['send'])
+        target = current.get('next')
+    return result
+
+
+def api(key, method, **params):
+    request = urllib.request.Request('https://api.telegram.org/bot' + key + '/' + method,
+                                     data=json.dumps(params).encode('utf-8'),
+                                     headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(request, timeout=50) as reply:
+        body = json.loads(reply.read(8 * 1024 * 1024))
+        if not body.get('ok'):
+            raise RuntimeError(method + ' failed')
+        return body['result']
+
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] in ('--test', '--callback'):
+        print(json.dumps(route(sys.argv[2], sys.argv[1] == '--callback'), ensure_ascii=False))
+        return
+    key = token()
+    if not re.fullmatch(r'[0-9]+:[a-zA-Z0-9_-]+', key):
+        sys.exit('Set BOT_TOKEN or use --test /start')
+    try:
+        print('Polling @' + api(key, 'getMe')['username'], flush=True)
+        if GRAPH['commands']:
+            api(key, 'setMyCommands', commands=GRAPH['commands'])
+    except Exception as error:
+        sys.exit('Telegram startup failed. Check BOT_TOKEN and the network. ' + type(error).__name__)
+    offset = 0
+    while True:
+        try:
+            updates = api(key, 'getUpdates', offset=offset, timeout=30, allowed_updates=['message', 'callback_query'])
+            for update in updates:
+                offset = update['update_id'] + 1
+                callback = 'callback_query' in update
+                event = update.get('callback_query', update)
+                if callback:
+                    api(key, 'answerCallbackQuery', callback_query_id=event['id'])
+                if 'message' not in event:
+                    continue
+                message = event['message']
+                value = event.get('data', '') if callback else message.get('text', '')
+                for reply in route(value, callback):
+                    api(key, reply['method'], chat_id=message['chat']['id'], **reply['payload'])
+        except Exception as error:
+            print('Telegram request failed. Retrying in 3 s.', type(error).__name__, flush=True)
+            time.sleep(3)
+
+
+if __name__ == '__main__':
+    main()

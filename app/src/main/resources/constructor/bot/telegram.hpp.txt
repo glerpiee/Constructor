@@ -1,0 +1,80 @@
+#pragma once
+#include "vendor/json.hpp"
+#include <cstdlib>
+#include <fstream>
+#include <memory>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <winhttp.h>
+#else
+#include <curl/curl.h>
+#endif
+using json = nlohmann::json;
+using std::string;
+
+static string token() {
+    if (auto t = std::getenv("BOT_TOKEN"); t && *t) return t;
+    std::ifstream f(".env"); string line;
+    while (std::getline(f, line)) if (line.starts_with("BOT_TOKEN=")) {
+        auto val = line.substr(10);
+        if (!val.empty() && val.back() == '\r') val.pop_back();
+        if (val.size() > 1 && (val.front() == '"' || val.front() == '\'') && val.back() == val.front())
+            return val.substr(1, val.size()-2);
+        return val;
+    }
+    return "";
+}
+
+static string post(const string& path, const string& body) {
+    string response;
+#ifdef _WIN32
+    using Handle = std::unique_ptr<void, decltype(&WinHttpCloseHandle)>;
+    Handle session(WinHttpOpen(L"Constructor/1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0), WinHttpCloseHandle);
+    if (!session) throw std::runtime_error("WinHTTP initialization failed");
+    WinHttpSetTimeouts(session.get(),10000,10000,10000,50000);
+    Handle connection(WinHttpConnect(session.get(), L"api.telegram.org", INTERNET_DEFAULT_HTTPS_PORT, 0),WinHttpCloseHandle);
+    std::wstring route(path.begin(), path.end());
+    Handle request(WinHttpOpenRequest(connection.get(),L"POST",route.c_str(),nullptr,WINHTTP_NO_REFERER,
+        WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE),WinHttpCloseHandle);
+    DWORD redirectPolicy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    if (!request || !WinHttpSetOption(request.get(),WINHTTP_OPTION_REDIRECT_POLICY,&redirectPolicy,sizeof(redirectPolicy)) ||
+        !WinHttpSendRequest(request.get(), L"Content-Type: application/json\r\n", -1L,
+            const_cast<char*>(body.data()), DWORD(body.size()), DWORD(body.size()), 0) ||
+        !WinHttpReceiveResponse(request.get(),nullptr)) throw std::runtime_error("Telegram connection failed");
+    for (;;) {
+        char buf[8192]; DWORD length=0;
+        if (!WinHttpReadData(request.get(),buf,sizeof(buf),&length)) throw std::runtime_error("Read failed");
+        if (!length) break;
+        response.append(buf,length);
+        if (response.size()>8*1024*1024) throw std::runtime_error("Response too large");
+    }
+#else
+    std::unique_ptr<CURL,decltype(&curl_easy_cleanup)> client(curl_easy_init(),curl_easy_cleanup);
+    std::unique_ptr<curl_slist,decltype(&curl_slist_free_all)> headers(
+        curl_slist_append(nullptr, "Content-Type: application/json"),curl_slist_free_all);
+    if (!client || !headers) throw std::runtime_error("Cannot initialize libcurl");
+    const auto url = "https://api.telegram.org" + path;
+    auto c=client.get();
+    curl_easy_setopt(c,CURLOPT_URL,url.c_str());
+    curl_easy_setopt(c,CURLOPT_HTTPHEADER,headers.get());
+    curl_easy_setopt(c,CURLOPT_CONNECTTIMEOUT,10L);
+    curl_easy_setopt(c,CURLOPT_TIMEOUT,50L);
+    curl_easy_setopt(c,CURLOPT_POSTFIELDS,body.c_str());
+    curl_easy_setopt(c,CURLOPT_WRITEDATA,&response);
+    curl_easy_setopt(c,CURLOPT_WRITEFUNCTION,+[](char *buf,size_t n,size_t count,void *context) -> size_t {
+        auto& dest=*static_cast<string*>(context);
+        if(dest.size()+n*count>8*1024*1024) return 0;
+        dest.append(buf,n*count); return n*count;
+    });
+    if (curl_easy_perform(c)!=CURLE_OK) throw std::runtime_error("Telegram connection failed");
+#endif
+    return response;
+}
+
+static json api(const string& key, const string& method, const json& payload) {
+    auto result=json::parse(post("/bot" + key + "/" + method,payload.dump()));
+    if (!result.value("ok",false)) throw std::runtime_error(method+" failed ("+std::to_string(result.value("error_code",0))+")");
+    return result.at("result");
+}
