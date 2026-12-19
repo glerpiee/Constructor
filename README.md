@@ -47,26 +47,6 @@
 
 Главный акцент интерфейса — на действии: создать проект, импортировать бота, открыть код, запустить или остановить процесс. Сложные настройки вынесены в отдельные экраны, а опасные операции требуют явного подтверждения.
 
-## Разработчики
-
-Проект создан в сотрудничестве **glerpiee × GPT**:
-
-- **glerpiee** — идея, продуктовые решения, визуальное направление, проверка сценариев и сборка релиза;
-- **GPT** — помощь с архитектурой, Kotlin/Compose-кодом, Material 3, документацией, проверками и подготовкой публикации.
-
-## Состав проекта по языкам
-
-| Язык / формат | Где используется |
-|---|---|
-| Kotlin | основная логика, общие модели, Compose UI, Android и Desktop-клиенты |
-| Kotlin DSL | конфигурация Gradle и сборочных модулей |
-| Python | встроенное окружение, проверки упаковки и вспомогательные скрипты |
-| C/C++ | нативные launcher-компоненты и системные интеграции |
-| Swift | экспорт и подготовка macOS-иконок |
-| XML | Android Manifest, ресурсы, launcher и темы |
-| Shell | сценарии сборки и подготовки third-party-компонентов |
-| JSON / TXT / Markdown | конфигурация, лицензии, документация и lock-файлы |
-
 ### Основные модули
 
 - `shared` — общий Kotlin Multiplatform-код и Material 3 UI;
@@ -74,14 +54,6 @@
 - `desktopApp` — Compose Desktop для macOS и Windows;
 - `packaging` — сборка установщиков, launcher и проверка хэшей;
 - `third_party` — исходники, лицензии и зависимости Linux/Termux.
-
-## Быстрые загрузки
-
-| Платформа | Файл |
-|---|---|
-| Android | [BotConstructor.apk](https://github.com/glerpiee/constructor-1.2/releases/download/release-1.2.0/BotConstructor.apk) |
-| macOS | [DMG](https://github.com/glerpiee/constructor-1.2/releases/download/release-1.2.0/BotConstructor-macOS-Universal.dmg) · [PKG](https://github.com/glerpiee/constructor-1.2/releases/download/release-1.2.0/BotConstructor-macOS-Universal.pkg) |
-| Windows x64 | [Installer EXE](https://github.com/glerpiee/constructor-1.2/releases/download/release-1.2.0/BotConstructor-Windows-Universal-Setup.exe) |
 
 ## Платформы
 
