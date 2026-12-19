@@ -131,11 +131,12 @@ class ProjectWorkspaceTest {
     }
 
     @Test fun timeoutAndExplicitRetryCreateOnePair() = runBlocking {
-        var calls = 0
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val inputs = java.util.concurrent.CopyOnWriteArrayList<ModelInput>()
         val ai = AssistantController(this, InMemoryStore, true) { _, _, input ->
-            calls++
-            assertTrue(input.history.isEmpty())
-            if (calls == 1) throw ModelTimeout(Exception())
+            inputs += input
+            val call = calls.incrementAndGet()
+            if (call == 1) throw ModelTimeout(Exception())
             "OK"
         }
         ai.load()
@@ -145,7 +146,8 @@ class ProjectWorkspaceTest {
         ai.send(null, false)
         suspend fun idle() = withTimeout(5000) { while (ai.sending) yield() }
         idle()
-        assertEquals(1, calls)
+        assertEquals(1, calls.get())
+        assertTrue(inputs.all { it.history.isEmpty() })
         assertEquals("Test", ai.draft)
         assertTrue(ai.chat.turns.isEmpty())
         ai.send(null, false)
@@ -155,7 +157,8 @@ class ProjectWorkspaceTest {
         ai.draft = "Test"
         ai.send(null, false)
         idle()
-        assertEquals(3, calls)
+        assertEquals(3, calls.get())
+        assertTrue(inputs.all { it.history.isEmpty() })
         assertEquals(4, ai.chat.turns.size)
     }
 
