@@ -1,3 +1,5 @@
+[![Downloads](https://img.shields.io/github/downloads/glerpiee/constructor-1.2/total?label=downloads)](https://github.com/glerpiee/constructor-1.2/releases) [![Latest release](https://img.shields.io/github/v/release/glerpiee/constructor-1.2?label=release)](https://github.com/glerpiee/constructor-1.2/releases) [![Telegram](https://img.shields.io/badge/Telegram-Chat-229ED9?logo=telegram&logoColor=white)](https://t.me/creatorconstructor) [![CI](https://github.com/glerpiee/constructor-1.2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/glerpiee/constructor-1.2/actions/workflows/ci.yml)
+
 # Constructor Beta 1.2
 
 [![Release](https://img.shields.io/github/v/release/glerpiee/constructor-1.2?display_name=tag&sort=semver)](https://github.com/glerpiee/constructor-1.2/releases) [![Downloads](https://img.shields.io/github/downloads/glerpiee/constructor-1.2/total)](https://github.com/glerpiee/constructor-1.2/releases)
