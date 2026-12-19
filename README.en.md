@@ -1,29 +1,57 @@
 # Constructor Beta 1.2
 
-Constructor is a visual Telegram bot builder with a simulator, source editor and local/VPS runtime.
+[![Release](https://img.shields.io/github/v/release/glerpiee/constructor-1.2?display_name=tag&sort=semver)](https://github.com/glerpiee/constructor-1.2/releases) [![Downloads](https://img.shields.io/github/downloads/glerpiee/constructor-1.2/total)](https://github.com/glerpiee/constructor-1.2/releases)
+
+Constructor is a visual Telegram bot builder with a scenario editor, simulator, source editor and local/VPS runtime.
 
 ## Features
 
 - Build commands, replies and scenarios in a visual editor.
-- Import projects and plugins with structure checks.
-- View and edit source code.
-- Test flows in a simulator without a real token.
-- Start, stop and manage bots from the app.
+- Import projects and plugins with structural and secret checks.
+- Edit generated source code and manage project files.
+- Test flows in a simulator without a real bot token.
+- Start, stop and manage bots locally or on a VPS.
 - Manage backups, dependencies and environment variables.
-- Use plugins, AI models and VPS hosting.
+- Connect plugins and AI model providers.
 
-## Technology
+## Architecture and stack
 
-Built with Kotlin, Kotlin Multiplatform, Jetpack Compose Multiplatform, Compose Desktop, Gradle Kotlin DSL, Python 3.14 and Material 3. The `shared` module contains common logic and UI, `app` is the Android client, and `desktopApp` targets macOS and Windows.
+Kotlin Multiplatform, Kotlin/JVM, Gradle Kotlin DSL, Jetpack Compose Multiplatform, Compose Desktop and Python runtime components.
 
-## Platforms
+- `shared` — common models, UI, editor, import and services.
+- `app` — Android client and runtime resources.
+- `desktopApp` — macOS and Windows desktop client.
+- `packaging` — installers, launchers and verification scripts.
+- `third_party` — bundled runtime sources, licenses and build metadata.
 
-- Android APK
-- macOS Universal DMG/PKG
-- Windows x64 EXE
+## Platforms and download
 
-## Developers
+Android universal APK, macOS Universal DMG/PKG and Windows x64 installer are available in [GitHub Releases](https://github.com/glerpiee/constructor-1.2/releases).
 
-**glerpiee × GPT** — product direction, implementation, testing, documentation and release preparation.
+![Constructor overview](cover.png)
 
+## Build from source
 
+Requirements: JDK 17, Android SDK Platform 37 and Build Tools 36.0.0 for Android builds, Python 3.11+ for packaging scripts, and network access for the first Gradle dependency resolution.
+
+```sh
+python3 packaging/check_source.py
+./gradlew --no-configuration-cache :shared:desktopTest :app:testDebugUnitTest :app:lintDebug
+./gradlew --no-configuration-cache :desktopApp:run
+```
+
+Android release build:
+
+```sh
+./gradlew --no-configuration-cache :app:assembleRelease -PconstructorLocalSigning=true
+```
+
+## Documentation
+
+[Русская версия](README.ru.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## License
+
+No license file is currently present. Until the owner selects one, the project should be treated as all rights reserved. See [license options](docs/LICENSE_OPTIONS.md).
+
+This is a beta project; build requirements and supported providers may change between releases.
