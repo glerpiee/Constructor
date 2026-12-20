@@ -142,6 +142,38 @@ class ExpressiveTest {
         capture("editor")
     }
 
+    @Test fun dragKeepsDropUntilParentPublishes() = runDesktopComposeUiTest(900, 640) {
+        val original = listOf(BotBlock(id="drag", title="Перенос", posX=80f, posY=70f))
+        var shown by mutableStateOf(original)
+        var pending: List<BotBlock>? = null
+        setContent {
+            BotConstructorTheme(darkTheme = true) {
+                Surface(Modifier.fillMaxSize()) {
+                    PuzzleFlowCanvas(blocks=shown, botAccounts=emptyList(), selectedBlockIds=setOf("drag"),
+                        activeSimBlockIds=emptySet(), validationErrors=emptyMap(),
+                        cameraCtrl=remember { CameraController(initialX=1f) },
+                        isMultiSelectMode=false, isRu=true, onSelectBlocks={},
+                        onUpdateBlocks={ nodes, _ -> pending = nodes }, onDuplicateBlock={}, onDeleteBlock={})
+                }
+            }
+        }
+        fun left() = onNodeWithText("Перенос", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        val before = left()
+        onRoot().performTouchInput {
+            swipe(androidx.compose.ui.geometry.Offset(180f, 140f), androidx.compose.ui.geometry.Offset(350f, 218f), 400)
+        }
+        waitForIdle()
+        val dropped = left()
+        val committed = assertNotNull(pending)
+        assertTrue(dropped > before + 50f)
+        runOnIdle { shown = committed }
+        waitForIdle()
+        assertEquals(dropped, left(), 1f)
+        runOnIdle { shown = original }
+        waitForIdle()
+        assertEquals(before, left(), 1f)
+    }
+
     @Test fun fullSimulator() = runDesktopComposeUiTest(540, 960) {
         val project = BotProject.createDefault("Поддержка")
         setContent {
