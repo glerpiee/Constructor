@@ -211,7 +211,11 @@ fun BotConstructorTheme(
     val sizeClass = rememberBotWindowSizeClass(windowWidthDp)
     val compact = sizeClass == BotWindowSizeClass.Compact
     val motion = if (reduceMotion || liteGraphicsMode) MotionScheme.standard() else MotionScheme.expressive()
-    val typography = botTypography()
+    val baseType = botTypography()
+    val typography = if (compact) baseType else baseType.copy(
+        headlineMedium = baseType.headlineMedium.copy(fontSize = 32.sp, lineHeight = 40.sp),
+        headlineSmall = baseType.headlineSmall.copy(fontSize = 26.sp, lineHeight = 34.sp)
+    )
     CompositionLocalProvider(
         LocalCompactWindow provides compact,
         LocalWindowSizeClass provides sizeClass,
