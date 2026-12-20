@@ -15,7 +15,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,12 +74,7 @@ class WavyBlobShape(
     }
 }
 
-/**
- * Material 3 Expressive bot power control.
- * Idle: calm tonal squircle with a play glyph. Running: primary-filled, slowly
- * morphing blob that pulses while the bot is active. Pressing the button gives a
- * spring scale response.
- */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BotRunButton(
     running: Boolean,
@@ -87,27 +82,23 @@ fun BotRunButton(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    size: Dp = 48.dp,
+    size: Dp = 56.dp,
     starting: Boolean = false,
 ) {
     val reduced = LocalReduceMotion.current
     val colors = MaterialTheme.colorScheme
-    val phase = if (starting && !reduced) {
-        val transition = rememberInfiniteTransition(label = "Startup")
-        val angle by transition.animateFloat(0f, 360f,
-            infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "Starting bot")
-        angle
-    } else 0f
-    val morph by animateFloatAsState(if (starting && !reduced) .075f else 0f,
-        spring(dampingRatio = .8f, stiffness = 210f), label = "Startup shape")
+    val radius by animateFloatAsState(
+        targetValue = if (starting) .34f else if (running) .27f else .5f,
+        animationSpec = tween(if (reduced) 0 else 240), label = "Run corners"
+    )
     val container by animateColorAsState(
-        targetValue = if (running) colors.primary else colors.primaryContainer,
-        animationSpec = tween(260),
+        targetValue = if (starting || running) colors.primary else colors.primaryContainer,
+        animationSpec = tween(if (reduced) 0 else 220),
         label = "Power color",
     )
     val content by animateColorAsState(
-        targetValue = if (running) colors.onPrimary else colors.onPrimaryContainer,
-        animationSpec = tween(260),
+        targetValue = if (starting || running) colors.onPrimary else colors.onPrimaryContainer,
+        animationSpec = tween(if (reduced) 0 else 220),
         label = "Power glyph",
     )
     val interaction = remember { MutableInteractionSource() }
@@ -117,12 +108,11 @@ fun BotRunButton(
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 620f),
         label = "Press scale",
     )
-    val shape = if (starting) WavyBlobShape(phase, amplitude = morph) else if (running) androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
-    else androidx.compose.foundation.shape.CircleShape
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(size * radius)
     val scale = if (reduced) 1f else pressScale
     Surface(
         onClick = onClick,
-        enabled = enabled,
+        enabled = enabled && !starting,
         shape = shape,
         color = container,
         contentColor = content,
@@ -134,10 +124,12 @@ fun BotRunButton(
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
     ) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-            Icon(
-                if (starting) Icons.Default.HourglassEmpty else if (running) Icons.Default.Pause else Icons.Default.PlayArrow,
+            if (starting && !reduced) {
+                androidx.compose.material3.LoadingIndicator(modifier = Modifier.size(size * .64f), color = content)
+            } else Icon(
+                if (starting) Icons.Default.HourglassEmpty else if (running) Icons.Default.Stop else Icons.Default.PlayArrow,
                 contentDescription = null,
-                modifier = Modifier.size(size * 0.46f),
+                modifier = Modifier.size(size * 0.52f),
                 tint = content,
             )
         }

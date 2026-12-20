@@ -236,14 +236,14 @@ fun StudioProjectRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val runDesc = if (state.active) { if (ru) "Остановить" else "Stop" } else if (ru) "Запустить" else "Start"
+            val runDesc = if (state == StudioStatus.STARTING) state.title(ru) else if (state.active) { if (ru) "Остановить" else "Stop" } else if (ru) "Запустить" else "Start"
             BotRunButton(
                 starting = state == StudioStatus.STARTING,
                 running = state.active,
                 onClick = toggle,
                 enabled = state != StudioStatus.STARTING,
                 contentDescription = runDesc,
-                size = 48.dp,
+                size = 56.dp,
             )
             BotActionMenu(if (ru) "Меню бота" else "Bot menu") { dismiss ->
                 if (edit != null) {

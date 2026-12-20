@@ -101,6 +101,7 @@ fun SmartBuilderWorkspace(
     onToast: (String) -> Unit,
     onOverlayChanged: (Boolean) -> Unit = {},
     openSimulatorInitially: Boolean = false,
+    starting: Boolean = false,
 ) {
     val canvasDensity = androidx.compose.ui.platform.LocalDensity.current.density
     val project = remember(inputProject, canvasDensity) { inputProject.onCanvas(canvasDensity) }
@@ -451,14 +452,17 @@ fun SmartBuilderWorkspace(
                         }
                     },
                     actions = {
-                        val runDesc = if (running) { if (isRu) "Остановить" else "Stop" } else if (isRu) "Запустить" else "Run"
+                        val runDesc = when {
+                            starting -> if (isRu) "Запуск" else "Starting"
+                            running -> if (isRu) "Остановить" else "Stop"
+                            else -> if (isRu) "Запустить" else "Run"
+                        }
                         BotTooltip(runDesc) {
-                            IconButton(onClick = { onRunBot(project) }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
-                                Icon(
-                                    if (running) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                    runDesc,
-                                )
-                            }
+                            com.bot.telegram.constructor.ui.components.controls.BotRunButton(
+                                running, { onRunBot(project) }, runDesc,
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                                starting = starting, enabled = !starting, size = 54.dp
+                            )
                         }
                         Button(
                             onClick = onOpenCodeEditor,

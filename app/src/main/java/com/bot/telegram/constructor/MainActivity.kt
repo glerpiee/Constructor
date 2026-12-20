@@ -637,6 +637,7 @@ fun BotAppRoot(
                             SmartBuilderWorkspace(
                                 assistantVisible = assistant.editorPanel,
                                 onAssistant = { build -> assistant.openEditor(selectedProject, if (build) AssistantTask.BUILD else AssistantTask.EDIT) },
+                                starting = runningBots[selectedProject.id]?.status == BotStatus.STARTING,
                                 running = runningBots[selectedProject.id]?.status in setOf(BotStatus.RUNNING, BotStatus.PAUSED),
                                 terminal = { close -> TerminalScreen(isRu = isRu, onBack = close, onInstallRequest = { showRuntimeInstallDialog = true }) },
                                 systemBack = { action -> BackHandler(onBack = action) },

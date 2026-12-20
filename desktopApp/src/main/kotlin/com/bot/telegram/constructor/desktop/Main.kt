@@ -613,6 +613,7 @@ private fun ConstructorDesktopRoot(
                                     DesktopScreenState.PUZZLE_BUILDER -> SmartBuilderWorkspace(
                                         assistantVisible = assistant.editorPanel,
                                         onAssistant = { build -> assistant.openEditor(selectedProject, if (build) AssistantTask.BUILD else AssistantTask.EDIT) },
+                                        starting = runningBots[selectedProject.id]?.status == BotRunStatus.STARTING,
                                         running = runningBots[selectedProject.id]?.status in setOf(BotRunStatus.RUNNING, BotRunStatus.STARTING, BotRunStatus.PAUSED),
                                         terminal = { close -> DesktopTerminalScreen(isRu = isRu, onBack = close, projects = projects) },
                                         systemBack = { action ->
@@ -804,6 +805,7 @@ private fun DesktopBotsDashboard(
     onToast: (String) -> Unit
 ) {
     StudioDashboard(
+        startingIds = runningBots.filterValues { StudioStatus.from(it.status) == StudioStatus.STARTING }.keys,
         activeIds = runningBots.filterValues { StudioStatus.from(it.status).active }.keys,
         saveProject = { repository.saveProject(it) },
         ru = isRu, projects = projects,

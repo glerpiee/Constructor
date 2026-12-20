@@ -61,6 +61,7 @@ fun StudioDashboard(
     guide: () -> Unit,
     avatar: @Composable (BotProject) -> ImageBitmap?,
     activeIds: Set<String> = emptySet(),
+    startingIds: Set<String> = emptySet(),
     saveProject: (suspend (BotProject) -> Unit)? = null,
     back: @Composable (() -> Unit) -> Unit = {},
     projectCard: @Composable (BotProject) -> Unit,
@@ -195,11 +196,16 @@ fun StudioDashboard(
                                 if (compact) ListItem(
                                     headlineContent = { Text(bot.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     supportingContent = { Text(bot.language.title + " · " + bot.blocks.size + l(" блоков"," blocks")) },
-                                    trailingContent = { IconButton({ toggle(bot) }) {
+                                    trailingContent = {
                                         val active = bot.id in activeIds
-                                        Icon(if (active) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                            if (active) l("Остановить","Stop") else l("Запустить","Start"))
-                                    } }, modifier = Modifier.clickable { open(bot) })
+                                        val starting = bot.id in startingIds
+                                        com.bot.telegram.constructor.ui.components.controls.BotRunButton(
+                                            active, { toggle(bot) }, when {
+                                                starting -> l("Запуск", "Starting")
+                                                active -> l("Остановить", "Stop")
+                                                else -> l("Запустить", "Start")
+                                            }, starting = starting, size = 52.dp)
+                                    }, modifier = Modifier.clickable { open(bot) })
                                 else projectCard(bot)
                             }
                         }

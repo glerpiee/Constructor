@@ -192,6 +192,33 @@ class ExpressiveTest {
         capture("simulator")
     }
 
+    @Test fun runtimeAndThinking() = runDesktopComposeUiTest(390, 198) {
+        var state by mutableIntStateOf(0)
+        var clicks = 0
+        setContent {
+            BotConstructorTheme(darkTheme = true) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(androidx.compose.ui.unit.Dp(18f)),
+                        verticalArrangement = Arrangement.spacedBy(androidx.compose.ui.unit.Dp(16f))) {
+                        com.bot.telegram.constructor.ui.components.controls.BotRunButton(
+                            state == 2, { clicks++ }, "Run", starting = state == 1)
+                        if (state == 1) com.bot.telegram.constructor.ui.studio.assistant.ChatProgressCard(true, {})
+                    }
+                }
+            }
+        }
+        mainClock.autoAdvance = false
+        repeat(64) {
+            state = when { it < 5 -> 0; it < 53 -> 1; else -> 2 }
+            mainClock.advanceTimeBy(32)
+            if (it == 20) onNodeWithContentDescription("Run").assertIsNotEnabled()
+            capture("power/$it")
+        }
+        onNodeWithText("Обдумываю ответ").assertDoesNotExist()
+        onNodeWithContentDescription("Run").assertIsEnabled().performClick()
+        assertEquals(1, clicks)
+    }
+
     @Test fun loading() = runDesktopComposeUiTest(390, 180) {
         setContent {
             BotConstructorTheme(darkTheme = false) {

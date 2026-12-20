@@ -32,6 +32,7 @@ fun AndroidDashboardScreen(
 ) {
     StudioDashboard(
         back = { close -> androidx.activity.compose.BackHandler(onBack = close) },
+        startingIds = runningBots.filterValues { StudioStatus.from(it.status) == StudioStatus.STARTING }.keys,
         activeIds = runningBots.filterValues { StudioStatus.from(it.status).active }.keys,
         saveProject = { repository.saveProject(it) },
         ru = isRu,

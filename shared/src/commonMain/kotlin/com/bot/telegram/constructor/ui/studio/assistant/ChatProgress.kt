@@ -28,10 +28,6 @@ import com.bot.telegram.constructor.ui.components.MarkdownText
 import com.bot.telegram.constructor.ui.components.controls.WavyBlobShape
 import com.bot.telegram.constructor.ui.components.motion.LocalReduceMotion
 
-/**
- * Material 3 expressive in-progress card shown while the model is generating a reply.
- * Features a rotating shape badge, animated three-dot indicator and a "Discuss" action chip.
- */
 @Composable
 internal fun ChatProgressCard(
     ru: Boolean,
@@ -41,82 +37,31 @@ internal fun ChatProgressCard(
     fun l(russian: String, english: String) = if (ru) russian else english
     val cs = MaterialTheme.colorScheme
     val reduced = LocalReduceMotion.current
-    if (reduced) {
-        Text(l("Модель готовит ответ…", "Waiting for a reply…"), modifier.padding(16.dp))
-        return
-    }
-    val transition = rememberInfiniteTransition(label = "Model progress")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing)),
-        label = "Shape phase",
-    )
-    val dots by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
-        label = "Dots phase",
-    )
+    val phase = if (reduced) null else rememberInfiniteTransition(label = "Thinking")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(1380, easing = LinearEasing)), label = "Typing wave")
     Surface(
-        shape = MaterialTheme.shapes.large,
+        modifier = modifier.widthIn(max = 360.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = cs.surfaceContainer,
-        modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(
-                    shape = WavyBlobShape(if (reduced) 0f else phase, waves = 7, amplitude = 0.085f),
-                    color = cs.primaryContainer,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.AutoAwesome, null, Modifier.size(22.dp), tint = cs.onPrimaryContainer)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "Constructor AI",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.primary,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            repeat(3) { index ->
-                                Box(
-                                    Modifier
-                                        .size(5.dp)
-                                        .graphicsLayer {
-                                            val p = ((dots + index) % 3f)
-                                            val active = (1f - (p / 1.25f)).coerceIn(0f, 1f)
-                                            val a = 0.3f + 0.7f * active
-                                            alpha = a
-                                            scaleX = 0.8f + 0.4f * active
-                                            scaleY = 0.8f + 0.4f * active
-                                        }
-                                        .background(cs.primary, CircleShape),
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        l("Модель пишет ответ...", "Model is writing a reply..."),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = cs.onSurfaceVariant,
-                    )
+        Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(3) { index ->
+                    Box(Modifier.size(7.dp).graphicsLayer {
+                        val t = phase?.value
+                        val lift = if (t == null) 0f else kotlin.math.sin((t - index * .13f) * 2f * kotlin.math.PI.toFloat())
+                            .coerceAtLeast(0f)
+                        translationY = -4.dp.toPx() * lift
+                        alpha = .5f + .5f * lift
+                    }.background(cs.primary, CircleShape))
                 }
             }
-            AssistChip(
-                onClick = onDiscuss,
-                label = { Text(l("Обсудить", "Discuss")) },
-                leadingIcon = { Icon(Icons.Default.Forum, null, Modifier.size(16.dp)) },
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = cs.secondaryContainer,
-                    labelColor = cs.onSecondaryContainer,
-                    leadingIconContentColor = cs.onSecondaryContainer,
-                ),
-            )
+            Text(l("Обдумываю ответ", "Thinking"), Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
+            IconButton(onClick = onDiscuss) {
+                Icon(Icons.Default.Forum, l("Обсудить", "Discuss"), tint = cs.primary)
+            }
         }
     }
 }
