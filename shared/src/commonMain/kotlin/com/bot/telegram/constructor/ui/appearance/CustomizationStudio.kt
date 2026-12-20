@@ -88,7 +88,6 @@ fun CustomizationScreen(
     isRu: Boolean,
     onBack: () -> Unit,
 ) {
-    var previewTab by remember { mutableStateOf(DockModuleTab.BOTS) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -118,20 +117,14 @@ fun CustomizationScreen(
                 .padding(padding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val twoPane = maxWidth >= 900.dp
 
             @Composable
-            fun ControlsList(includePreview: Boolean, listModifier: Modifier) {
+            fun ControlsList(listModifier: Modifier) {
                 LazyColumn(
                     modifier = listModifier,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (includePreview) {
-                        item {
-                            ThemePreview(isRu, previewTab) { previewTab = it }
-                        }
-                    }
                     item {
                         AppearanceSection(if (isRu) "Режим темы" else "Theme mode") {
                             val modes = listOf("system", "light", "dark")
@@ -193,92 +186,7 @@ fun CustomizationScreen(
                     item {
                         AppearanceSection(if (isRu) "Палитра Material You" else "Material You palette") {
                             val dark = LocalIsDarkTheme.current
-                            val palette = listOf("pink", "blue", "vanilla", "purple", "ruby", "orange", "amber", "green", "teal", "graphite")
-                            val labels = if (isRu) {
-                                listOf("Розовый", "Голубой", "Сапфир", "Сирень", "Рубин", "Оранжевый", "Янтарь", "Зелёный", "Бирюзовый", "Графит")
-                            } else {
-                                listOf("Pink", "Blue", "Sapphire", "Purple", "Ruby", "Orange", "Amber", "Green", "Teal", "Graphite")
-                            }
-                            val hasSystemColors = deviceColors(dark) != null
                             Column(Modifier.fillMaxWidth().selectableGroup().padding(8.dp)) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .selectable(
-                                            selected = colorPreset == "dynamic",
-                                            role = Role.RadioButton,
-                                            onClick = { onChangeColorPreset("dynamic") },
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    RadioButton(
-                                        selected = colorPreset == "dynamic",
-                                        onClick = null,
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                    )
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            if (hasSystemColors) (if (isRu) "Динамические цвета системы" else "System dynamic colors")
-                                            else (if (isRu) "По умолчанию" else "Default"),
-                                        )
-                                        Text(
-                                            if (hasSystemColors) {
-                                                if (isRu) "Акцент ОС или оттенки выбранного фона"
-                                                else "OS accent or tones extracted from background"
-                                            } else {
-                                                if (isRu) "Адаптивная палитра Material 3" else "Adaptive Material 3 palette"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                FlowRow(
-                                    Modifier.fillMaxWidth(),
-                                    maxItemsInEachRow = 5,
-                                    horizontalArrangement = Arrangement.SpaceAround,
-                                ) {
-                                    palette.forEachIndexed { index, id ->
-                                        val selected = colorPreset == id
-                                        val swatch = remember(id, dark) { botColorScheme(dark, id) }
-                                        Box(
-                                            Modifier
-                                                .size(48.dp)
-                                                .pointerHoverIcon(PointerIcon.Hand)
-                                                .semantics { contentDescription = labels[index] }
-                                                .selectable(
-                                                    selected = selected,
-                                                    role = Role.RadioButton,
-                                                    onClick = { onChangeColorPreset(id) },
-                                                ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Box(
-                                                Modifier
-                                                    .size(34.dp)
-                                                    .background(swatch.primary, CircleShape)
-                                                    .border(
-                                                        width = if (selected) 2.5.dp else 1.dp,
-                                                        color = if (selected) MaterialTheme.colorScheme.onSurface else swatch.outlineVariant,
-                                                        shape = CircleShape,
-                                                    ),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                if (selected) {
-                                                    Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = swatch.onPrimary)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                HorizontalDivider(
-                                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                )
-
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
@@ -491,32 +399,7 @@ fun CustomizationScreen(
                 }
             }
 
-            if (twoPane) {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 1160.dp)
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(
-                        modifier = Modifier.width(360.dp).padding(top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ThemePreview(isRu, previewTab) { previewTab = it }
-                    }
-                    ControlsList(
-                        includePreview = false,
-                        listModifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-            } else {
-                ControlsList(
-                    includePreview = true,
-                    listModifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
-                )
-            }
+            ControlsList(Modifier.widthIn(max = 600.dp).fillMaxSize())
         }
     }
 }

@@ -47,23 +47,17 @@ fun StudioSettings(
     keepAliveInTray: Boolean? = null,
     onKeepAliveInTrayChange: ((Boolean) -> Unit)? = null,
 ) {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
     var updates by remember { mutableStateOf(false) }
     if (updates) ReleaseHistory(ru, appVersion) { updates = false }
     fun label(russian: String, english: String) = if (ru) russian else english
     @Composable
     fun Footer(modifier: Modifier = Modifier) {
-        val links = androidx.compose.ui.platform.LocalUriHandler.current
         Column(
             modifier.fillMaxWidth().padding(top = 10.dp, bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilledTonalButton({ updates = true }, Modifier.fillMaxWidth()) {
-                Text(label("Обновления и история изменений", "Updates and release notes"))
-            }
-            FilledTonalButton({ links.openUri("https://github.com/glerpiee/Constructor") }, Modifier.fillMaxWidth()) {
-                Text(label("Constructor на GitHub", "Constructor on GitHub"))
-            }
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.primaryContainer,
@@ -114,6 +108,7 @@ fun StudioSettings(
             Preference(Icons.Default.SmartToy, label("Модели и агенты", "Models and agents"), models)
             Preference(Icons.Default.Extension, label("Плагины", "Plugins"), plugins)
             Preference(Icons.Default.Terminal, label("Терминал", "Terminal"), terminal)
+            Preference(Icons.Default.Settings, label("Обновление ПО", "Software update"), { updates = true })
             if (keepAliveInTray != null && onKeepAliveInTrayChange != null) {
                 Preference(
                     Icons.Default.NotificationsActive,
@@ -140,12 +135,15 @@ fun StudioSettings(
         }
         SettingsGroup(label("Сообщество", "Community")) {
             Preference(Icons.Default.Forum, label("Канал в Telegram", "Telegram channel"), community)
+            Preference(Icons.Default.Code, label("Constructor на GitHub", "Constructor on GitHub"), {
+                links.openUri("https://github.com/glerpiee/Constructor")
+            })
         }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         val wideDesktop = maxWidth >= 920.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val containerWidth = if (wideDesktop) 1080.dp else 720.dp
+        val containerWidth = if (wideDesktop) 960.dp else 600.dp
         Column(Modifier.widthIn(max = containerWidth).fillMaxSize()) {
             Box(Modifier.padding(horizontal = if (wideDesktop) 24.dp else 16.dp, vertical = 8.dp)) {
                 StudioHeader(label("Настройки", "Settings"))
