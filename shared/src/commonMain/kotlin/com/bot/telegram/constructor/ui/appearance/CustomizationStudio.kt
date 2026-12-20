@@ -255,13 +255,14 @@ fun CustomizationScreen(
                                     }
                                 }
                             }
-                            if (colorPreset == "dynamic") {
+                            if (colorPreset == "dynamic" || appearance.backgroundMode == AppBackgroundMode.CUSTOM_PHOTO) {
                                 AppearanceSwitch(
                                     label = if (isRu) "Цвета из обоев / градиента" else "Extract palette from background",
                                     subtitle = if (isRu) "Подбирает тональную схему под выбранное фото или цвет фона"
                                     else "Derives tonal palette from custom photo or gradient",
-                                    value = appearance.dynamicFromBackground,
+                                    value = appearance.dynamicFromBackground && colorPreset == "dynamic",
                                 ) {
+                                    if (it) onChangeColorPreset("dynamic")
                                     onUpdateAppearance(appearance.copy(dynamicFromBackground = it))
                                 }
                             }
@@ -381,7 +382,7 @@ fun CustomizationScreen(
                                                 Text(if (isRu) "Выбрать фото" else "Choose Photo", fontSize = 12.sp)
                                             }
                                             Text(
-                                                "${if (isRu) "Затемнение" else "Dimmer"}: ${(appearance.photoDimmer * 100).toInt()}%",
+                                                "${if (isRu) "Подложка" else "Overlay"}: ${(appearance.photoDimmer * 100).toInt()}%",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )

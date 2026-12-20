@@ -372,17 +372,17 @@ fun BotAppRoot(
     val wallpaperPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        uri?.let {
-            val savedPath = repository.saveBackgroundPhotoFromUri(it)
+        if (uri != null) coroutineScope.launch {
+            val savedPath = withContext(Dispatchers.IO) { repository.saveBackgroundPhotoFromUri(uri) }
             if (savedPath != null) {
-                updateAppearance(
-                    appearanceState.copy(
-                        backgroundMode = AppBackgroundMode.CUSTOM_PHOTO,
-                        customPhotoPath = savedPath
-                    )
-                )
+                onChangeColorPreset("dynamic")
+                updateAppearance(appearanceState.copy(
+                    backgroundMode = AppBackgroundMode.CUSTOM_PHOTO,
+                    dynamicFromBackground = true,
+                    customPhotoPath = savedPath
+                ))
                 showMessage(if (isRu) "Фотография фона обновлена!" else "Background updated!")
-            }
+            } else showMessage(if (isRu) "Не удалось открыть фото" else "Could not open image", error = true)
         }
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.test.*
 import com.bot.telegram.constructor.model.*
 import com.bot.telegram.constructor.ui.components.dashboard.*
@@ -260,6 +261,18 @@ class ExpressiveTest {
         runOnIdle { dark = true }
         waitForIdle()
         capture("icons-dark")
+    }
+
+    @Test fun photoContrast() {
+        for (dark in listOf(false, true)) for (seed in listOf(0xff673ab7, 0xff00897b, 0xffffb000)) {
+            val scheme = MaterialYouColorEngine.fromSeed(androidx.compose.ui.graphics.Color(seed.toInt()), dark)
+            val veil = photoVeil(scheme, .15f)
+            for (bg in listOf(androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black)) {
+                val surface = veil.compositeOver(bg)
+                assertTrue(textContrast(surface, scheme.onSurface) >= 4.5f)
+                assertTrue(textContrast(surface, scheme.onSurfaceVariant) >= 4.5f)
+            }
+        }
     }
 
     @Test fun loading() = runDesktopComposeUiTest(390, 180) {

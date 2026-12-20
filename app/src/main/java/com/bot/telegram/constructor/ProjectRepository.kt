@@ -301,11 +301,17 @@ class ProjectRepository(private val context: Context) {
 
     fun saveBackgroundPhotoFromUri(uri: android.net.Uri): String? {
         return try {
-            val dest = File(context.filesDir, "custom_wallpaper.img")
+            // Alternate slots so Compose observes every selection, even with the same URI.
+            val slot = if (prefs.getString("bg_photo_path", null)?.endsWith("custom_wallpaper.img") == true)
+                "custom_wallpaper_alt.img" else "custom_wallpaper.img"
+            val dest = File(context.filesDir, slot)
             context.contentResolver.openInputStream(uri)?.use { input ->
                 dest.outputStream().use { out -> input.copyTo(out) }
             }
-            if (dest.exists() && dest.length() > 0L) dest.absolutePath else null
+                ?: return null
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(dest.absolutePath, bounds)
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) dest.absolutePath else null
         } catch (_: Exception) {
             null
         }

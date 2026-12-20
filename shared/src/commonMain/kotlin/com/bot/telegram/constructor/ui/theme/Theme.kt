@@ -150,27 +150,19 @@ fun BotConstructorTheme(
     content: @Composable () -> Unit,
 ) {
     val system = if (colorPreset == "dynamic") deviceColors(darkTheme) else null
-    val photoSeed by produceState<Color?>(
-        initialValue = null,
-        colorPreset,
-        appearanceState.dynamicFromBackground,
-        appearanceState.backgroundMode,
-        appearanceState.customPhotoPath,
-    ) {
-        value = if (colorPreset == "dynamic" &&
-            appearanceState.dynamicFromBackground &&
-            appearanceState.backgroundMode == AppBackgroundMode.CUSTOM_PHOTO &&
-            !appearanceState.customPhotoPath.isNullOrBlank()
-        ) {
-            withContext(Dispatchers.IO) {
-                loadPlatformImageBitmap(appearanceState.customPhotoPath)?.let {
-                    MaterialYouColorEngine.extractSeedFromBitmap(it)
-                }
+    val photoPath = appearanceState.customPhotoPath?.takeIf {
+        appearanceState.backgroundMode == AppBackgroundMode.CUSTOM_PHOTO && it.isNotBlank()
+    }
+    val wallpaper by produceState<Wallpaper?>(null, photoPath) {
+        value = null
+        if (photoPath != null) value = withContext(Dispatchers.IO) {
+            loadPlatformImageBitmap(photoPath)?.let { image ->
+                Wallpaper(photoPath, image, MaterialYouColorEngine.extractSeedFromBitmap(image))
             }
-        } else {
-            null
         }
     }
+    val currentPhoto = wallpaper?.takeIf { it.path == photoPath }
+    val photoSeed = currentPhoto?.seed
     val backgroundSeed = remember(
         colorPreset,
         appearanceState.dynamicFromBackground,
@@ -220,6 +212,7 @@ fun BotConstructorTheme(
         com.bot.telegram.constructor.ui.components.motion.LocalTransformOrigin provides remember {
             com.bot.telegram.constructor.ui.components.motion.TransformOriginState()
         },
+        LocalWallpaper provides currentPhoto,
         LocalCompactWindow provides compact,
         LocalWindowSizeClass provides sizeClass,
         LocalDensity provides scaled,
@@ -232,7 +225,7 @@ fun BotConstructorTheme(
             shapes = BotShapes,
             motionScheme = motion,
         ) {
-            CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
+            CompositionLocalProvider(LocalContentColor provides animatedColors.onSurface, content = content)
         }
     }
 }
