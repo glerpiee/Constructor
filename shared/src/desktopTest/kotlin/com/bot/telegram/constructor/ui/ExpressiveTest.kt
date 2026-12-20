@@ -127,7 +127,7 @@ class ExpressiveTest {
     @Test fun editor() = runDesktopComposeUiTest(900, 640) {
         val nodes = listOf(BotBlock(id="a",title="Начало",yesTargetId="b",posX=80f,posY=70f),
             BotBlock(id="b",title="Приветствие",category=BlockCategory.MESSAGE,
-                messageText="Добро пожаловать!",posX=480f,posY=340f))
+                command="",triggerType=TriggerType.TEXT_EXACT,messageText="Добро пожаловать!",posX=480f,posY=340f))
         setContent {
             BotConstructorTheme(darkTheme = true) {
                 Surface(Modifier.fillMaxSize()) {

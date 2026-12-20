@@ -955,11 +955,12 @@ fun PuzzleFlowCanvas(
                     val yesLabel = if (block.buttonTargets().isNotEmpty()) "↳ " + block.buttonTargets().size else if (hasNoPort) (if (isRu) "ДА" else "YES") else if (block.yesTargetId == null && block.nextBlockId == null) "+ OUT" else "OUT"
                     Surface(
                         color = if (block.yesTargetId != null) yesWireColor else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.5.dp, yesWireColor),
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .offset(x = if (hasNoPort) 64.dp else 110.dp, y = 10.dp)
-                            .sizeIn(minWidth = 48.dp, minHeight = 44.dp)
+                            .offset(x = if (hasNoPort) 67.dp else 110.dp, y = 24.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .onGloballyPositioned { yesBounds = it.boundsInRoot() }
                             .pointerInput(block.id, block.yesTargetId, block.nextBlockId) {
                                 detectTapGestures(onTap = {
@@ -988,25 +989,26 @@ fun PuzzleFlowCanvas(
                                     if (snap != null && prev.snappedTargetId != snap.id) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     wireDrag = prev.copy(currentWorldPos = nextPos, snappedTargetId = snap?.id)
                                 }
-                            }
+                            }.padding(vertical = 11.dp)
                     ) {
                         Text(
                             text = yesLabel,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (block.yesTargetId != null) paletteColors.onTertiary else yesWireColor,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(vertical = 3.dp)
                         )
                     }
 
                     if (hasNoPort) {
                         Surface(
                             color = if (block.noTargetId != null) noWireColor else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.5.dp, noWireColor),
+                            shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, noWireColor),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .offset(x = (-42).dp, y = 10.dp)
-                                .sizeIn(minWidth = 48.dp, minHeight = 44.dp)
+                                .offset(x = (-51).dp, y = 24.dp)
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .onGloballyPositioned { noBounds = it.boundsInRoot() }
                             .pointerInput(block.id, block.noTargetId) {
                                 detectTapGestures(onTap = {
@@ -1035,14 +1037,14 @@ fun PuzzleFlowCanvas(
                                     if (snap != null && prev.snappedTargetId != snap.id) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         wireDrag = prev.copy(currentWorldPos = nextPos, snappedTargetId = snap?.id)
                                     }
-                                }
+                                }.padding(vertical = 11.dp)
                         ) {
                             Text(
                                 text = if (isRu) "НЕТ" else "NO",
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (block.noTargetId != null) paletteColors.onError else noWireColor,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(vertical = 3.dp)
                             )
                         }
                     }
