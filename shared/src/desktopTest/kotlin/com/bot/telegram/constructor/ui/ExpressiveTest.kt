@@ -9,7 +9,9 @@ import androidx.compose.ui.test.*
 import com.bot.telegram.constructor.model.*
 import com.bot.telegram.constructor.ui.components.dashboard.*
 import com.bot.telegram.constructor.ui.theme.*
-import com.bot.telegram.constructor.ui.studio.ProjectDialog
+import com.bot.telegram.constructor.ui.studio.*
+import com.bot.telegram.constructor.ui.components.motion.*
+import com.bot.telegram.constructor.importer.BotImporter
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.*
@@ -28,7 +30,7 @@ class ExpressiveTest {
         BotConstructorTheme(darkTheme = false) {
             Surface(Modifier.fillMaxSize()) {
                 Box {
-                    StudioDashboard(true, bots, {}, {}, {}, { mode = 1 }, { mode = 2 }, {}, {}, { null }) { bot ->
+                    StudioDashboard(true, bots, {}, {}, {}, { mode = 1 }, { mode = 2 }, {}, {}, { null }, activeIds = setOf(bots.first().id)) { bot ->
                         StudioProjectRow(bot, if (bot == bots.first()) StudioStatus.RUNNING else StudioStatus.STOPPED,
                             true, null, {}, {}, {}, {}, {}, {}, {})
                     }
@@ -42,5 +44,93 @@ class ExpressiveTest {
         setContent { Home() }
         waitForIdle()
         capture("home")
+    }
+
+    @Test fun roundTrip() = runDesktopComposeUiTest(390, 844) {
+        setContent { Home() }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        onNodeWithTag("new-bot").performClick()
+        repeat(16) {
+            mainClock.advanceTimeBy(32)
+            capture("motion/$it")
+            if (it == 5) assertTrue(onNodeWithTag("transform-surface", true)
+                .fetchSemanticsNode().boundsInRoot.width in 53f..389f)
+        }
+        capture("create")
+        onNodeWithText("Отмена").performClick()
+        repeat(14) {
+            mainClock.advanceTimeBy(32)
+            capture("motion/" + (16 + it))
+        }
+        onNodeWithTag("project-dialog").assertDoesNotExist()
+    }
+
+    @Test fun reviewImport() = runDesktopComposeUiTest(390, 844) {
+        setContent { Home() }
+        onNodeWithTag("import-tile").performClick()
+        onNodeWithText("Вставить код").performClick()
+        onNodeWithTag("paste-source").performTextInput("@bot.message_handler(commands=['hello'])\ndef greet(message):\n    bot.reply_to(message, 'Hello')")
+        onNodeWithTag("confirm-project").performClick()
+        waitUntil(5000) { onAllNodesWithText("Блоков: ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        capture("import")
+    }
+
+    @Test fun unknownCodeIsPreserved() {
+        for ((path, code) in mapOf("main.py" to "print(42)", "main.cpp" to "int main() {return 0;}")) {
+            val bot = BotImporter.importFiles(mapOf(path to code))
+            assertTrue(bot.blocks.any { it.customFields["sourcePath"] == path })
+            assertFalse(bot.blocks.any { it.command == "start" })
+        }
+    }
+
+    @Test fun wiring() {
+        val a = BotBlock(id = "a", yesTargetId = "b", noTargetId = "c")
+        val n = BotBlock(id = "n")
+        val nodes = listOf(a, BotBlock(id = "b"), BotBlock(id = "c"))
+        assertFalse(canWire(a,a))
+        assertFalse(canWire(a,n.copy(statusOverride = PuzzleNodeStatus.DISABLED)))
+        assertFalse(canWire(a.copy(targetBotId = "x"),n.copy(targetBotId = "y")))
+        val updated = splice(nodes,"a",true,n)
+        assertEquals("b",updated.first().yesTargetId)
+        assertEquals("n",updated.first().noTargetId)
+        assertEquals("c",updated.last().yesTargetId)
+        assertNull(splice(updated,"a",false,null).first().yesTargetId)
+    }
+
+    @Test fun editor() = runDesktopComposeUiTest(900, 640) {
+        val nodes = listOf(BotBlock(id="a",title="Начало",yesTargetId="b",posX=80f,posY=70f),
+            BotBlock(id="b",title="Приветствие",category=BlockCategory.MESSAGE,
+                messageText="Добро пожаловать!",posX=480f,posY=340f))
+        setContent {
+            BotConstructorTheme(darkTheme = true) {
+                Surface(Modifier.fillMaxSize()) {
+                    PuzzleFlowCanvas(blocks=nodes,botAccounts=emptyList(),selectedBlockIds=setOf("a"),
+                        activeSimBlockIds=emptySet(),validationErrors=emptyMap(),cameraCtrl=remember { CameraController() },
+                        isMultiSelectMode=false,isRu=true,onSelectBlocks={},onUpdateBlocks={_,_->},
+                        onDuplicateBlock={},onDeleteBlock={})
+                }
+            }
+        }
+        waitForIdle()
+        capture("editor")
+    }
+
+    @Test fun loading() = runDesktopComposeUiTest(390, 180) {
+        setContent {
+            BotConstructorTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(androidx.compose.ui.unit.Dp(22f))) {
+                        Working("Анализ файлов")
+                        FileSkeleton()
+                    }
+                }
+            }
+        }
+        mainClock.autoAdvance = false
+        repeat(40) {
+            mainClock.advanceTimeBy(32)
+            capture("loading/$it")
+        }
     }
 }
