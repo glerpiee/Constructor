@@ -282,7 +282,7 @@ class ExpressiveTest {
         setContent {
             val appearance = AppAppearanceState(backgroundMode = AppBackgroundMode.CUSTOM_PHOTO,
                 customPhotoPath = selected, photoDimmer = .15f)
-            BotConstructorTheme(darkTheme = false, appearanceState = appearance, reduceMotion = true) {
+            BotConstructorTheme(darkTheme = false, appearanceState = appearance, reduceMotion = false) {
                 val path = LocalWallpaper.current?.path
                 val color = MaterialTheme.colorScheme.primary
                 SideEffect { primary = color; loaded = path.orEmpty() }
@@ -297,11 +297,14 @@ class ExpressiveTest {
             }
         }
         waitUntil(timeoutMillis = 5000) { loaded == teal }
-        val first = primary
+        // The image loads on IO before the 380 ms palette animation completes.
+        mainClock.advanceTimeBy(500)
+        val first = runOnIdle { primary }
         capture("wallpaper-teal")
         runOnIdle { selected = coral }
         waitUntil(timeoutMillis = 5000) { loaded == coral }
-        assertNotEquals(first, primary)
+        mainClock.advanceTimeBy(500)
+        assertNotEquals(first, runOnIdle { primary })
         capture("wallpaper-coral")
     }
 
