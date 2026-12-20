@@ -188,7 +188,7 @@ fun ProjectDialog(
                             Text(l("Создать по описанию", "Create from a prompt"))
                         }
                     }
-                    if (!enabled) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (!enabled) com.bot.telegram.constructor.ui.components.motion.Working(if (saving) l("Сохранение проекта", "Saving project") else l("Анализ файлов", "Analyzing files"))
                     failure?.let { message ->
                         Card(colors = CardDefaults.cardColors(containerColor = cs.errorContainer, contentColor = cs.onErrorContainer)) {
                             Text(message, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)

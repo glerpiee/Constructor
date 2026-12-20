@@ -105,7 +105,7 @@ fun ChatScreen(
                     }
                     if (close != null) IconButton(close) { Icon(Icons.Default.Close, l("Закрыть панель", "Close panel")) }
                 }
-                if (ai.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (ai.loading) com.bot.telegram.constructor.ui.components.motion.Working(if (ru) "Загрузка чатов" else "Loading chats")
                 if (project != null && !short) Row(Modifier.padding(vertical = 4.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (bound == null) AssistChip(onClick = { showProjects = true },
                         label = { Text(project.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },

@@ -249,7 +249,7 @@ private fun SourceWorkspace(
                 Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
                 IconButton({ message=null }) { Icon(Icons.Default.Close,if(ru) "Скрыть" else "Dismiss") }
             } }
-            if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (saving) com.bot.telegram.constructor.ui.components.motion.Working(if (ru) "Сохранение" else "Saving")
             MaterialTabContent(session.name, Modifier.weight(1f).fillMaxWidth()) { path ->
                 SourceDocument(path, session.buffers.getValue(path), panes.getValue(path), saving || session.name != path, dark)
             }

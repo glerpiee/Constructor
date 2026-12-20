@@ -52,8 +52,8 @@ fun BotEditorFiles(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (result == null) {
-                    CircularProgressIndicator()
-                    Text(if (isRu) "Подготовка файлов" else "Preparing files")
+                    com.bot.telegram.constructor.ui.components.motion.FileSkeleton()
+                    com.bot.telegram.constructor.ui.components.motion.Working(if (isRu) "Подготовка файлов" else "Preparing files")
                 } else {
                     Text(
                         if (isRu) "Не удалось открыть файлы проекта" else "Couldn't open project files",
