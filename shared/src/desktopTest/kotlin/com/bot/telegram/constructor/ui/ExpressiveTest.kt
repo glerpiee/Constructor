@@ -263,6 +263,48 @@ class ExpressiveTest {
         capture("icons-dark")
     }
 
+    @Test fun wallpaperReplacement() = runDesktopComposeUiTest(460, 300) {
+        fun sample(name: String, argb: Int): String {
+            val image = java.awt.image.BufferedImage(120, 80, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            for (x in 0 until 120) for (y in 0 until 80) {
+                image.setRGB(x, y, when { x < 20 -> 0; x > 99 -> 0xffffff; else -> argb })
+            }
+            val path = File("build/reports/wallpapers/$name.png")
+            path.parentFile.mkdirs()
+            ImageIO.write(image, "png", path)
+            return path.absolutePath
+        }
+        val teal = sample("teal", 0x008577)
+        val coral = sample("coral", 0xdc485e)
+        var selected by mutableStateOf(teal)
+        var loaded by mutableStateOf("")
+        var primary = androidx.compose.ui.graphics.Color.Unspecified
+        setContent {
+            val appearance = AppAppearanceState(backgroundMode = AppBackgroundMode.CUSTOM_PHOTO,
+                customPhotoPath = selected, photoDimmer = .15f)
+            BotConstructorTheme(darkTheme = false, appearanceState = appearance, reduceMotion = true) {
+                val path = LocalWallpaper.current?.path
+                val color = MaterialTheme.colorScheme.primary
+                SideEffect { primary = color; loaded = path.orEmpty() }
+                com.bot.telegram.constructor.ui.appearance.BackgroundCustomizerLayer(appearance = appearance) {
+                    Column(Modifier.fillMaxSize().padding(androidx.compose.ui.unit.Dp(20f)),
+                        verticalArrangement = Arrangement.spacedBy(androidx.compose.ui.unit.Dp(18f))) {
+                        Text("Constructor", style = MaterialTheme.typography.headlineMedium)
+                        Text("Мои проекты", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button({}) { Text("Новый бот") }
+                    }
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5000) { loaded == teal }
+        val first = primary
+        capture("wallpaper-teal")
+        runOnIdle { selected = coral }
+        waitUntil(timeoutMillis = 5000) { loaded == coral }
+        assertNotEquals(first, primary)
+        capture("wallpaper-coral")
+    }
+
     @Test fun photoContrast() {
         for (dark in listOf(false, true)) for (seed in listOf(0xff673ab7, 0xff00897b, 0xffffb000)) {
             val scheme = MaterialYouColorEngine.fromSeed(androidx.compose.ui.graphics.Color(seed.toInt()), dark)

@@ -602,8 +602,8 @@ private fun ConstructorDesktopRoot(
                                         onPickBackgroundPhoto = {
                                             DesktopUtils.pickFile(if (isRu) "Выберите фон (PNG / JPG)" else "Pick wallpaper")?.let { f ->
                                                 colorPreset = "dynamic"
-                                                    repository.saveColorPreset("dynamic")
-                                                    updateAppearance(
+                                                repository.saveColorPreset("dynamic")
+                                                updateAppearance(
                                                     appearanceState.copy(
                                                         backgroundMode = com.bot.telegram.constructor.ui.theme.AppBackgroundMode.CUSTOM_PHOTO,
                                                         dynamicFromBackground = true,
