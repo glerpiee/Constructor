@@ -34,7 +34,7 @@ fun BotProject.insertGroup(templates: List<BotBlock>, botId: String?, density: F
             id = ids.getValue(b.id), orderIndex = blocks.size+i, targetBotId = botId,
             posX = Float.NaN, posY = Float.NaN, groupId = group, command = cmd,
             callbackDataTrigger = callbackById[b.id] ?: b.callbackDataTrigger,
-            nextBlockId = ids[b.nextBlockId], alternateBlockId = ids[b.alternateBlockId],
+            nextBlockId = ids[b.nextBlockId], alternateBlockId = ids[b.alternateBlockId] ?: b.alternateBlockId,
             yesTargetId = ids[b.yesTargetId], noTargetId = ids[b.noTargetId],
             customConnections = b.customConnections.mapNotNull { (key, target) -> ids[target]?.let { key to it } }.toMap(),
             inlineButtons = b.inlineButtons.map { row -> row.map { btn ->

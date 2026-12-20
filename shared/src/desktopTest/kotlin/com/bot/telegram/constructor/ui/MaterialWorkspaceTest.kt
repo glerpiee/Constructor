@@ -170,7 +170,7 @@ class MaterialWorkspaceTest {
         capture("compact-light")
         onAllNodesWithText("Создать резервную копию").assertCountEquals(1)
         onNodeWithText("Создать резервную копию").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Версия 1.2.0", substring = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Версия 1.2.1", substring = true).performScrollTo().assertIsDisplayed()
         onNodeWithTag("bar-bots").performClick()
         capture("compact-tools")
         for (label in listOf("Настройки", "Нейросеть", "Симулятор")) checkSingleLine(label)

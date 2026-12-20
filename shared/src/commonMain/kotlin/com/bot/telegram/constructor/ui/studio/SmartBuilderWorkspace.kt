@@ -248,7 +248,7 @@ fun SmartBuilderWorkspace(
                 yesTargetId = b.yesTargetId?.let { idMap[it] },
                 noTargetId = b.noTargetId?.let { idMap[it] },
                 nextBlockId = b.nextBlockId?.let { idMap[it] },
-                alternateBlockId = b.alternateBlockId?.let { idMap[it] },
+                alternateBlockId = b.alternateBlockId?.let { idMap[it] ?: it.takeUnless { value -> project.blocks.any { node -> node.id == value } } },
                 inlineButtons = b.inlineButtons.map { row -> row.map { button ->
                     button.copy(targetBlockId = idMap[button.targetBlockId] ?: button.targetBlockId)
                 } },

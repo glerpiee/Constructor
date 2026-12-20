@@ -73,12 +73,15 @@ object VpsDeployScript {
         appendLine("set -e")
         if (request.installDependencies) {
             appendLine("export DEBIAN_FRONTEND=noninteractive")
+            val cpp = request.project?.language == com.bot.telegram.constructor.model.BotLanguage.CPP
+            val deb = if (cpp) "g++ libcurl4-openssl-dev" else "python3 python3-pip python3-venv"
+            val rpm = if (cpp) "gcc-c++ libcurl-devel" else "python3 python3-pip"
             appendLine(
                 "if command -v apt-get >/dev/null 2>&1; then " +
-                    "apt-get update -y && apt-get -y upgrade && " +
-                    "apt-get install -y --no-install-recommends python3 python3-pip python3-venv git curl ca-certificates; " +
-                    "elif command -v dnf >/dev/null 2>&1; then dnf install -y python3 python3-pip git curl; " +
-                    "elif command -v yum >/dev/null 2>&1; then yum install -y python3 python3-pip git curl; fi"
+                    "apt-get update -y && apt-get install -y --no-install-recommends $deb git curl ca-certificates; " +
+                    "elif command -v dnf >/dev/null 2>&1; then dnf install -y $rpm git curl ca-certificates; " +
+                    "elif command -v yum >/dev/null 2>&1; then yum install -y $rpm git curl ca-certificates; " +
+                    "else echo 'Install build dependencies manually' >&2; exit 1; fi"
             )
         }
         appendLine("mkdir -p '$dir'")
@@ -106,17 +109,10 @@ object VpsDeployScript {
         val svc = serviceName(project)
         appendLine("set -e")
         appendLine("cd '$dir'")
-        appendLine("if [ ! -f requirements.txt ]; then printf 'pyTelegramBotAPI>=4.26.0\\npython-dotenv\\nrequests>=2.32.0\\n' > requirements.txt; fi")
-        appendLine("python3 -m venv .venv")
-        appendLine(".venv/bin/python -m pip install --upgrade pip")
-        appendLine(".venv/bin/python -m pip install -r requirements.txt")
+        // start.sh owns language-specific preparation and dependency caching.
         if (request.configureSystemd) {
             val entry = entryPoint(project)
-            val execStart = if (project?.language == com.bot.telegram.constructor.model.BotLanguage.CPP) {
-                "/bin/bash $dir/start.sh"
-            } else {
-                "/bin/bash $dir/start.sh"
-            }
+            val execStart = "/bin/bash $dir/start.sh"
             val service = buildString {
                 appendLine("[Unit]")
                 appendLine("Description=BotConstructor bot ${project?.name ?: "bot"} ($entry)")
@@ -138,13 +134,14 @@ object VpsDeployScript {
             append(service)
             appendLine("BOTCONSTRUCTOR_UNIT")
             appendLine("systemctl daemon-reload")
-            appendLine("systemctl enable $svc >/dev/null 2>&1 || true")
+            appendLine("systemctl enable $svc")
             appendLine("systemctl restart $svc")
             appendLine("sleep 1")
-            appendLine("systemctl --no-pager --full status $svc | head -n 20 || true")
+            appendLine("systemctl is-active --quiet $svc")
         } else {
             appendLine("chmod +x start.sh 2>/dev/null || true")
             appendLine("nohup bash start.sh > bot.log 2>&1 &")
+            appendLine("pid=\$!; sleep 1; kill -0 \$pid")
         }
         appendLine(if (isRu) "echo '[VPS] Бот запущен в ${dir}'" else "echo '[VPS] Bot started in ${dir}'")
     }.trimEnd()
@@ -279,7 +276,7 @@ fun VpsSetupWizard(
                 finished = ok
                 running = false
                 logs.add(
-                    if (ok) (if (isRu) "[VPS] Мастер завершён: бот подключён." else "[VPS] Wizard finished: bot connected.")
+                    if (ok) (if (isRu) "[VPS] Команды выполнены." else "[VPS] Commands completed.")
                     else (if (isRu) "[VPS] Мастер завершился с ошибкой. Проверьте лог выше." else "[VPS] Wizard failed. Check the log above.")
                 )
             }
@@ -329,8 +326,8 @@ fun VpsSetupWizard(
                         0 -> {
                             Text(
                                 l(
-                                    "Укажите данные VPS. Мастер установит Python и зависимости, загрузит бота, настроит автозапуск и подключит его к серверу.",
-                                    "Enter VPS details. The wizard installs Python and dependencies, uploads the bot, configures autostart and connects it to the server."
+                                    "Укажите данные VPS. Мастер подготовит окружение проекта, загрузит бота, настроит автозапуск и подключит его к серверу.",
+                                    "Enter VPS details. The wizard prepares the project environment, uploads the bot, configures autostart and connects it to the server."
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = cs.onSurfaceVariant,
@@ -404,7 +401,7 @@ fun VpsSetupWizard(
                                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                                     WizardToggle(
                                         title = l("Установить Python и зависимости", "Install Python and dependencies"),
-                                        subtitle = l("python3, pip, venv, git, curl (apt/dnf/yum)", "python3, pip, venv, git, curl (apt/dnf/yum)"),
+                                        subtitle = if (request().project?.language == com.bot.telegram.constructor.model.BotLanguage.CPP) "C++20, libcurl, git, curl (apt/dnf/yum)" else l("python3, pip, venv, git, curl (apt/dnf/yum)", "python3, pip, venv, git, curl (apt/dnf/yum)"),
                                         checked = installDeps,
                                         onChange = { installDeps = it },
                                     )
@@ -486,7 +483,7 @@ fun VpsSetupWizard(
                                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.ErrorOutline, null, tint = if (ok) cs.onPrimaryContainer else cs.onErrorContainer)
                                         Text(
-                                            if (ok) l("Бот подключён к VPS и запущен.", "The bot is connected to the VPS and running.")
+                                            if (ok) l("Процесс запущен на VPS. Проверьте подключение в логах.", "Process started on VPS. Check logs for connectivity.")
                                             else l("Не удалось завершить подключение.", "Failed to complete the connection."),
                                             color = if (ok) cs.onPrimaryContainer else cs.onErrorContainer,
                                             style = MaterialTheme.typography.bodyMedium,

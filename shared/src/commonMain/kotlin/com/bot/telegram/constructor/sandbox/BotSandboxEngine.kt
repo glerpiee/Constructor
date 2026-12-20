@@ -110,7 +110,7 @@ object BotSandboxEngine {
         val files = if (accounts.size == 1) customFiles else customFiles.filter { (path, code) ->
             com.bot.telegram.constructor.importer.BotImporter.sourceOwner(path, code, accounts) == bot.id
         }
-        return copy(blocks = owned, customFiles = files, botAccounts = accounts)
+        return copy(blocks = owned.filter { it.statusOverride != PuzzleNodeStatus.DISABLED }, customFiles = files, botAccounts = accounts)
     }
 
     fun sendUserText(
@@ -131,7 +131,7 @@ object BotSandboxEngine {
             isFromUser = true,
             text = text
         )
-        val bridgerTrace = BotBridgerDebugger.runTrace(scoped, text, session.userVars + session.sharedVars)
+        val bridgerTrace = BotBridgerDebugger.runTrace(scoped, text, session.sharedVars + session.userVars)
         val nextSession = session.copy(messages = session.messages + userMsg, lastTrace = bridgerTrace)
 
         if (scoped.hasCustomCode && scoped.customFiles.isNotEmpty()) {
@@ -236,9 +236,11 @@ object BotSandboxEngine {
 
         val prioritized = scoped.blocks
 
-        val matched = prioritized.firstOrNull {
-            it.triggerType == TriggerType.CALLBACK_QUERY && it.callbackDataTrigger == button.value
-        } ?: prioritized.firstOrNull { it.id == button.targetBlockId }
+        val matched = if (!button.targetBlockId.isNullOrBlank()) {
+            prioritized.firstOrNull { it.id == button.targetBlockId }
+        } else prioritized.firstOrNull {
+            it.triggerType == TriggerType.CALLBACK_QUERY && it.callbackDataTrigger == button.callbackKey()
+        }
 
         if (matched == null) {
             return withClick.copy(
@@ -396,7 +398,7 @@ object BotSandboxEngine {
         userInput: String,
         visitedIds: Set<String> = emptySet()
     ): SandboxSessionState {
-        if (block.id in visitedIds) return session
+        if (visitedIds.size >= 64 || block.id in visitedIds) return session
         val nextVisited = visitedIds + block.id
         val userVars = session.userVars.toMutableMap()
         val activeUsername = session.activeUsernameFor(currentBot.id)
@@ -405,6 +407,9 @@ object BotSandboxEngine {
         val extraMsgs = mutableListOf<SandboxMessage>()
         val kind = block.resolvedActionKind()
         var outText = block.messageText.ifBlank { block.caption }.ifBlank { block.title }
+        var branchFailed = false
+        val legacyTarget = block.alternateBlockId?.takeIf { id -> project.blocks.any { it.id == id } }
+        val fallbackText = block.alternateBlockId?.takeIf { it.isNotBlank() && legacyTarget == null }
         var tag: String? = null
 
         val isAdminRequired = kind == BlockActionKind.BROADCAST ||
@@ -458,7 +463,8 @@ object BotSandboxEngine {
             BlockActionKind.CHECK_SUBSCRIPTION -> {
                 tag = "Sub: ${block.subscriptionChannel}"
                 if (!session.isChannelSubscribed) {
-                    outText = block.alternateBlockId?.takeIf { it.isNotBlank() }
+                    branchFailed = true
+                    outText = fallbackText
                         ?: "❌ Не найдена подписка на ${block.subscriptionChannel}."
                 }
             }
@@ -526,16 +532,9 @@ object BotSandboxEngine {
                 if (block.conditionVar.isNotBlank() && block.conditionVar != "__ADMIN_ONLY__") {
                     val actual = userVars[block.conditionVar] ?: sharedVars[block.conditionVar] ?: "0"
                     val expected = block.conditionExpectedValue
-                    val passed = when (block.conditionOperator) {
-                        "!=" -> actual != expected
-                        ">=" -> (actual.toDoubleOrNull() ?: 0.0) >= (expected.toDoubleOrNull() ?: 0.0)
-                        ">" -> (actual.toDoubleOrNull() ?: 0.0) > (expected.toDoubleOrNull() ?: 0.0)
-                        "contains" -> actual.contains(expected, ignoreCase = true)
-                        else -> actual == expected
-                    }
-                    if (!passed && !block.alternateBlockId.isNullOrBlank()) {
-                        outText = block.alternateBlockId
-                    }
+                    val passed = block.matchesCondition(actual)
+                    branchFailed = !passed
+                    if (!passed) outText = fallbackText.orEmpty()
                     tag = "If ${block.conditionVar} ${block.conditionOperator} $expected ($passed)"
                 }
             }
@@ -549,14 +548,14 @@ object BotSandboxEngine {
             MediaType.DOCUMENT -> SandboxMediaKind.DOCUMENT
             else -> SandboxMediaKind.TEXT
         }
-        extraMsgs.add(
+        if (!branchFailed || rendered.isNotBlank()) extraMsgs.add(
             0,
             SandboxMessage(
                 botId = currentBot.id,
                 botName = currentBot.name,
                 isFromUser = false,
                 text = rendered,
-                buttons = if (block.hasInlineKeyboard) block.inlineButtons else emptyList(),
+                buttons = if (!branchFailed && block.hasInlineKeyboard) block.inlineButtons else emptyList(),
                 tag = tag,
                 mediaKind = outMediaKind,
                 mediaTitle = block.caption.ifBlank { block.title }
@@ -571,10 +570,8 @@ object BotSandboxEngine {
         )
 
         // Следуем по соединённым пазлам (yesTargetId / noTargetId)
-        val branchFailed = tag?.contains("(false)") == true ||
-            (block.resolvedActionKind() == BlockActionKind.CHECK_SUBSCRIPTION && !session.isChannelSubscribed)
         val nextTargetId = if (branchFailed) {
-            block.noTargetId?.takeIf { it.isNotBlank() }
+            block.noTargetId?.takeIf { it.isNotBlank() } ?: legacyTarget
         } else {
             block.yesTargetId?.takeIf { it.isNotBlank() } ?: block.nextBlockId?.takeIf { it.isNotBlank() }
         }

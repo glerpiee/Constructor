@@ -12,6 +12,11 @@ static string normalized(string s) {
     return s;
 }
 
+static bool matches_pattern(const string& value, const string& pattern) {
+    try { return std::regex_search(value, std::regex(pattern)); }
+    catch (const std::regex_error&) { return false; }
+}
+
 static json route(const json& graph, const string& value, bool callback) {
     string target;
     if (callback && graph.at("links").contains(value)) target=graph.at("links").at(value);
@@ -22,15 +27,15 @@ static json route(const json& graph, const string& value, bool callback) {
         if ((type=="CALLBACK_QUERY" && value==pattern) ||
             (type=="COMMAND" && normalized(value.substr(0,value.find_first_of(" @\t\r\n")))=="/"+normalized(pattern)) ||
             (type=="TEXT_EXACT" && normalized(value)==normalized(pattern)) ||
-            (type=="TEXT_REGEX" && std::regex_search(value,std::regex(pattern)))) target=node.at("id");
+            (type=="TEXT_REGEX" && matches_pattern(value,pattern))) target=node.at("id");
     }
     json result=json::array(); std::set<string> seen;
     while (!target.empty() && seen.insert(target).second && seen.size()<=64) {
         const auto& nodes=graph.at("nodes");
         auto item=std::find_if(nodes.begin(),nodes.end(),[&](const json& b){return b.at("id")==target;});
         if (item==nodes.end()) break;
-        if (item->contains("send")) result.push_back(item->at("send"));
-        target=item->value("next", "");
+        if (item->contains("send") && !item->at("send").is_null()) result.push_back(item->at("send"));
+        target=item->contains("next") && item->at("next").is_string() ? item->at("next").get<string>() : "";
     }
     return result;
 }

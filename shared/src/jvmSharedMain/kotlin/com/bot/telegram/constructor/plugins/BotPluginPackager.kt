@@ -123,7 +123,12 @@ object BotPluginPackager {
     }
 
     fun parseWorkspaceBackupJson(json: String): Result<WorkspaceBackupPackage> = runCatching {
-        gson.fromJson(json, WorkspaceBackupPackage::class.java)
+        val root = com.google.gson.JsonParser.parseString(json).asJsonObject
+        require(root.get("formatVersion")?.asString == "2.0" && root.get("projects")?.isJsonArray == true && root.get("plugins")?.isJsonArray == true) { "Invalid workspace backup or unsupported version" }
+        val backup = gson.fromJson(json, WorkspaceBackupPackage::class.java)
             ?: throw IllegalArgumentException("Invalid backup file")
+        require(backup.projects.all { !it.id.isNullOrBlank() && it.blocks != null && it.commands != null && it.customFiles != null } &&
+            backup.projects.distinctBy { it.id }.size == backup.projects.size) { "Invalid or duplicate project" }
+        backup
     }
 }

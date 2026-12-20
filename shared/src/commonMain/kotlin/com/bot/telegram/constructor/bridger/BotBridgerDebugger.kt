@@ -2,6 +2,8 @@ package com.bot.telegram.constructor.bridger
 
 import com.bot.telegram.constructor.platform.*
 
+import com.bot.telegram.constructor.model.matchesCondition
+import com.bot.telegram.constructor.model.PuzzleNodeStatus
 import com.bot.telegram.constructor.model.BlockCategory
 import com.bot.telegram.constructor.model.BotBlock
 import com.bot.telegram.constructor.model.BotProject
@@ -40,7 +42,7 @@ object BotBridgerDebugger {
         initialVars: Map<String, String> = emptyMap(),
         maxSteps: Int = 64
     ): BridgerExecutionTrace {
-        val byId = project.blocks.associateBy { it.id }
+        val byId = project.blocks.filter { it.statusOverride != PuzzleNodeStatus.DISABLED }.associateBy { it.id }
         val vars = linkedMapOf<String, String>().apply {
             project.sharedVariables?.let { putAll(it) }
             putAll(initialVars)
@@ -49,14 +51,14 @@ object BotBridgerDebugger {
         }
 
         val cleanInput = inputText.trim()
-        val startBlock: BotBlock? = project.blocks.firstOrNull { b ->
+        val startBlock: BotBlock? = byId.values.firstOrNull { b ->
             b.category == BlockCategory.TRIGGER && when (b.triggerType) {
-                TriggerType.COMMAND -> cleanInput.equals("/${b.command.trimStart('/')}", ignoreCase = true)
+                TriggerType.COMMAND -> cleanInput.substringBefore(" ").substringBefore("@").equals("/${b.command.trimStart('/')}", ignoreCase = true)
                 TriggerType.TEXT_EXACT -> cleanInput.equals(b.textPattern, ignoreCase = true)
                 TriggerType.TEXT_REGEX -> runCatching { Regex(b.textPattern).containsMatchIn(cleanInput) }.getOrDefault(false)
                 TriggerType.CALLBACK_QUERY -> cleanInput == b.callbackDataTrigger
             }
-        } ?: project.blocks.firstOrNull()
+        }
 
         if (startBlock == null) {
             return BridgerExecutionTrace(graphId = project.id, status = "error", steps = emptyList(), variables = vars)
@@ -103,16 +105,10 @@ object BotBridgerDebugger {
                     status = "waiting"
                 }
                 current.conditionVar.isNotBlank() -> {
-                    val actual = vars[current.conditionVar] ?: ""
-                    val expected = current.conditionExpectedValue
-                    val ok = when (current.conditionOperator) {
-                        "!=" -> actual != expected
-                        "contains" -> actual.contains(expected)
-                        ">" -> (actual.toDoubleOrNull() ?: 0.0) > (expected.toDoubleOrNull() ?: 0.0)
-                        else -> actual == expected
-                    }
+                    val actual = vars[current.conditionVar] ?: "0"
+                    val ok = current.matchesCondition(actual)
                     nextPort = if (ok) "true" else "false"
-                    nextId = if (ok) (current.yesTargetId ?: current.nextBlockId) else (current.noTargetId ?: current.alternateBlockId)
+                    nextId = if (ok) (current.yesTargetId ?: current.nextBlockId) else (current.noTargetId ?: current.alternateBlockId?.takeIf { it in byId })
                     nodeOutputs["matched"] = ok.toString()
                 }
                 current.messageText.isNotBlank() -> {

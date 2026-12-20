@@ -14,12 +14,15 @@ object PythonBotTemplate : BotTemplate {
     override val description: String = "Telegram-бот на Python с изолированным виртуальным окружением .venv"
     override val language: BotLanguage = BotLanguage.PYTHON
 
+    private fun literal(value: String) = kotlinx.serialization.json.JsonPrimitive(value).toString()
+
     override fun generateFiles(project: BotProject): Map<String, String> {
+        val enabled = project.copy(blocks = project.blocks.filter { it.statusOverride != PuzzleNodeStatus.DISABLED })
         val isBasic = project.templateId == "python_basic" || project.templateId == "telegram_basic"
         return if (isBasic) {
-            generateTelebotFiles(project)
+            generateTelebotFiles(enabled)
         } else {
-            generateAiogramFiles(project)
+            generateAiogramFiles(enabled)
         }
     }
 
@@ -70,15 +73,7 @@ async def main():
     
     token = os.getenv("BOT1_TOKEN") or os.getenv("BOT_TOKEN")
     if not token or token == "YOUR_BOT_TOKEN_HERE" or token.startswith("sample_"):
-        logging.warning("Внимание: Токен бота не задан или используется демонстрационный токен.")
-        logging.info("Constructor запустил бота в режиме поддержания процесса (фоновая служба активна).")
-        logging.info("Процесс активен: вы можете проверить паузу, продолжение и управление в шторке Android.")
-        try:
-            while True:
-                await asyncio.sleep(2)
-        except (KeyboardInterrupt, asyncio.CancelledError):
-            logging.info("Бот остановлен.")
-            return
+        raise RuntimeError("Укажите токен или откройте симулятор.")
 
     bot = Bot(
         token=token,
@@ -108,18 +103,7 @@ ${project.commands.filter { it.isEnabled }.joinToString(",\n") { "            Bo
         logging.warning(f"Не удалось установить команды: {e}")
 
     logging.info("=== Запуск ${project.name} (Python / aiogram 3.x) ===")
-    try:
-        await dp.start_polling(bot)
-    except Exception as e:
-        err_msg = str(e)
-        if "unauthorized" in err_msg.lower() or "token" in err_msg.lower() or "401" in err_msg:
-            logging.warning(f"Предупреждение: Telegram API отклонил токен ({err_msg}).")
-            logging.info("Бот остаётся активным в фоне для отладки процессов (Foreground Service).")
-            while True:
-                await asyncio.sleep(2)
-        else:
-            logging.error(f"Ошибка polling: {e}")
-            raise e
+    await dp.start_polling(bot)
 
 if __name__ == "__main__":
     try:
@@ -158,7 +142,7 @@ router = Router()
                             ButtonActionType.URL -> "InlineKeyboardButton(text=\"${btn.text}\", url=\"${btn.value}\"$emojiArg)"
                             ButtonActionType.WEB_APP -> "InlineKeyboardButton(text=\"${btn.text}\", web_app=types.WebAppInfo(url=\"${btn.webAppUrl ?: btn.value}\"))"
                             ButtonActionType.SWITCH_INLINE_QUERY -> "InlineKeyboardButton(text=\"${btn.text}\", switch_inline_query_current_chat=\"${btn.value}\"$emojiArg)"
-                            else -> "InlineKeyboardButton(text=\"${btn.text}\", callback_data=\"${btn.value}\"$emojiArg)"
+                            else -> "InlineKeyboardButton(text=${literal(btn.text)}, callback_data=${literal(btn.callbackKey())}$emojiArg)"
                         }
                     }
                     sb.append(rowBtns)
@@ -234,7 +218,8 @@ async def $funcName(message: types.Message, bot2: Bot = None):
                 isStart -> "@router.message(CommandStart())"
                 isCommand -> "@router.message(Command(\"${block.command.trim().removePrefix("/")}\"))"
                 isCallback -> "@router.callback_query(F.data == \"${block.callbackDataTrigger}\")"
-                else -> "@router.message(F.text == \"${block.textPattern}\")"
+                block.triggerType == TriggerType.TEXT_REGEX -> "@router.message(F.text.regexp(${literal(block.textPattern)}))"
+                else -> "@router.message(F.text.lower() == ${literal(block.textPattern.lowercase())})"
             }
 
             val paramType = if (isCallback) "call: types.CallbackQuery" else "message: types.Message"
@@ -407,6 +392,34 @@ def update_db_var(uid, scope, key, op, val):
     save_db(db)
     return nxt
 
+def condition_matches(uid, key, op, expected):
+    db = load_db()
+    actual = str(db["users"].get(str(uid), {}).get(key, db["shared"].get(key, "0")))
+    def number(value):
+        try:
+            return float(value)
+        except ValueError:
+            return 0.0
+    if op == "contains":
+        return expected.lower() in actual.lower()
+    if op == "!=":
+        return actual != expected
+    if op == ">=":
+        return number(actual) >= number(expected)
+    if op == ">":
+        return number(actual) > number(expected)
+    return actual == expected
+
+steps = {}
+def dispatch(step, chat_id, user_obj, message, call):
+    seen = set()
+    while step is not None:
+        if step in seen or len(seen) >= 64:
+            logging.warning("Stopped cyclic or oversized flow")
+            return
+        seen.add(step)
+        step = steps[step](chat_id, user_obj, message, call)
+
 def render_template(text, user, uid):
     db = load_db()
     u_vars = db.get("users", {}).get(str(uid), {})
@@ -425,14 +438,7 @@ def render_template(text, user, uid):
 
 token = os.getenv("BOT1_TOKEN") or os.getenv("BOT_TOKEN")
 if not token or token == "YOUR_BOT_TOKEN_HERE" or token.startswith("sample_"):
-    logging.warning("Внимание: Токен бота не задан (Режим песочницы).")
-    logging.info("Constructor поддерживает процесс активным. Подключите @BotFather токен для выхода в Telegram API.")
-    try:
-        while True:
-            time.sleep(2)
-    except (KeyboardInterrupt, SystemExit):
-        logging.info("Бот остановлен.")
-        sys.exit(0)
+    raise RuntimeError("Укажите токен или откройте симулятор.")
 
 bot = telebot.TeleBot(token, parse_mode="HTML")
 
@@ -461,6 +467,31 @@ for idx in range(2, 6):
             sb.appendLine("    logging.warning(f\"Не удалось установить команды: {e}\")\n")
         }
 
+        val active = project.blocks.filter { it.statusOverride != PuzzleNodeStatus.DISABLED }
+        val indices = active.mapIndexed { i, b -> b.id to i }.toMap()
+        fun target(id: String?): String = if (id.isNullOrBlank()) "None" else
+            requireNotNull(indices[id]) { "Missing or disabled target: $id" }.toString()
+        val routes = linkedMapOf<String, String>()
+        for (node in active.filter { it.hasInlineKeyboard }) {
+            for (button in node.inlineButtons.flatten()) {
+                if (button.type != ButtonActionType.CALLBACK_DATA || button.targetBlockId.isNullOrBlank()) continue
+                val key = button.callbackKey()
+                val step = target(button.targetBlockId)
+                require(routes.put(key, step)?.let { it == step } != false) { "Ambiguous callback: $key" }
+            }
+        }
+        if (routes.isNotEmpty()) {
+            sb.appendLine("button_routes = {")
+            for ((key, step) in routes) sb.appendLine("    ${literal(key)}: $step,")
+            sb.appendLine("}")
+            sb.appendLine("""
+@bot.callback_query_handler(func=lambda call: call.data in button_routes)
+def linked_button(call):
+    bot.answer_callback_query(call.id)
+    if call.message:
+        dispatch(button_routes[call.data], call.message.chat.id, call.from_user, call.message, call)
+""".trimIndent())
+        }
         val hasStarsPayment = project.blocks.any { it.resolvedActionKind() == BlockActionKind.PAYMENT_STARS }
         if (hasStarsPayment) {
             sb.appendLine("""
@@ -471,8 +502,8 @@ def handle_pre_checkout(pre_checkout_query):
             sb.appendLine()
         }
 
-        for ((idx, block) in project.blocks.withIndex()) {
-            val safeId = block.id.take(8).replace("-", "_")
+        for ((idx, block) in active.withIndex()) {
+            val safeId = "node"
             val funcName = "handle_block_${idx + 1}_$safeId"
             val kbName = "kb_${idx + 1}_$safeId"
             val kind = block.resolvedActionKind()
@@ -499,7 +530,7 @@ def handle_pre_checkout(pre_checkout_query):
                                 sb.appendLine("row_btns.append(types.InlineKeyboardButton(text=\"${btn.text}\", switch_inline_query_current_chat=\"${btn.value}\"))")
                             }
                             else -> {
-                                sb.appendLine("row_btns.append(types.InlineKeyboardButton(text=\"${btn.text}\", callback_data=\"${btn.value}\"))")
+                                sb.appendLine("row_btns.append(types.InlineKeyboardButton(text=${literal(btn.text)}, callback_data=${literal(btn.callbackKey())}))")
                             }
                         }
                     }
@@ -563,13 +594,23 @@ threading.Thread(target=_timer_$funcName, daemon=True).start()
                 sb.appendLine("    user_obj = message.from_user")
                 sb.appendLine("    uid = message.from_user.id")
             } else {
-                val pattern = block.textPattern.replace("\"", "\\\"")
-                sb.appendLine("@bot.message_handler(func=lambda msg: msg.text == \"$pattern\")")
+                val pattern = literal(block.textPattern)
+                if (block.triggerType == TriggerType.TEXT_REGEX)
+                    sb.appendLine("@bot.message_handler(regexp=$pattern)")
+                else
+                    sb.appendLine("@bot.message_handler(func=lambda msg: bool(msg.text) and msg.text.casefold() == $pattern.casefold())")
                 sb.appendLine("def $funcName(message):")
                 sb.appendLine("    chat_id = message.chat.id")
                 sb.appendLine("    user_obj = message.from_user")
                 sb.appendLine("    uid = message.from_user.id")
             }
+
+            val event = if (isCallback) "call.message, call" else "message, None"
+            sb.appendLine("    dispatch($idx, chat_id, user_obj, $event)")
+            sb.appendLine("def step_$idx(chat_id, user_obj, message, call):")
+            sb.appendLine("    uid = user_obj.id")
+            val failure = target(block.noTargetId ?: block.alternateBlockId?.takeIf { it in indices })
+            val next = target(block.yesTargetId ?: block.nextBlockId)
 
             when (kind) {
                 BlockActionKind.DB_OPERATION, BlockActionKind.BRIDGE_SYNC_VAR -> {
@@ -602,7 +643,8 @@ threading.Thread(target=_timer_$funcName, daemon=True).start()
                     sb.appendLine("        bot.send_invoice(chat_id, title=\"$itemEsc\", description=\"Оплата Telegram Stars\", invoice_payload=\"${block.callbackDataTrigger}\", provider_token=\"\", currency=\"XTR\", prices=[types.LabeledPrice(label=\"$itemEsc\", amount=${block.paymentStarsAmount.coerceAtLeast(1)})])")
                     sb.appendLine("        return")
                     sb.appendLine("    except Exception as pay_err:")
-                    sb.appendLine("        logging.warning(f\"Stars invoice fallback: {pay_err}\")")
+                    sb.appendLine("        logging.error(\"Unable to send invoice\")")
+                    sb.appendLine("        return")
                 }
                 BlockActionKind.CHECK_SUBSCRIPTION -> {
                     val ch = block.subscriptionChannel.ifBlank { "@my_channel" }
@@ -613,12 +655,12 @@ threading.Thread(target=_timer_$funcName, daemon=True).start()
                     sb.appendLine("        is_sub = False")
                     sb.appendLine("    if not is_sub:")
                     sb.appendLine("        bot.send_message(chat_id, render_template(\"${altEscaped.ifBlank { "Подпишитесь на канал!" }}\", user_obj, uid))")
-                    sb.appendLine("        return")
+                    sb.appendLine("        return $failure")
                 }
                 BlockActionKind.EDIT_OR_DELETE_MSG -> {
                     if (isCallback) {
                         sb.appendLine("    try:")
-                        sb.appendLine("        bot.edit_message_text(render_template(\"$escapedText\", user_obj, uid), chat_id, call.message.message_id$replyMarkupArg)")
+                        sb.appendLine("        bot.edit_message_text(render_template(\"$escapedText\", user_obj, uid), chat_id, message.message_id$replyMarkupArg)")
                         sb.appendLine("        return")
                         sb.appendLine("    except Exception:")
                         sb.appendLine("        pass")
@@ -626,7 +668,7 @@ threading.Thread(target=_timer_$funcName, daemon=True).start()
                 }
                 BlockActionKind.MODERATION -> {
                     sb.appendLine("    try:")
-                    sb.appendLine("        bot.delete_message(chat_id, call.message.message_id if hasattr(call, 'message') else message.message_id)")
+                    sb.appendLine("        bot.delete_message(chat_id, message.message_id)")
                     sb.appendLine("    except Exception:")
                     sb.appendLine("        pass")
                 }
@@ -643,14 +685,17 @@ threading.Thread(target=_timer_$funcName, daemon=True).start()
                 sb.appendLine("            logging.error(f\"Ошибка пересылки моста: {bridge_err}\")")
             }
 
-            if (block.conditionVar.isNotBlank() && kind == BlockActionKind.STANDARD && altEscaped.isNotBlank()) {
-                sb.appendLine("    uv = get_user_vars(uid)")
-                sb.appendLine("    if str(uv.get(\"${block.conditionVar}\", \"0\")) < \"${block.conditionExpectedValue}\":")
-                sb.appendLine("        bot.send_message(chat_id, render_template(\"$altEscaped\", user_obj, uid))")
-                sb.appendLine("        return")
+            if (block.conditionVar.isNotBlank() && kind == BlockActionKind.STANDARD && block.conditionVar != "__ADMIN_ONLY__") {
+                sb.appendLine("    if not condition_matches(uid, ${literal(block.conditionVar)}, ${literal(block.conditionOperator)}, ${literal(block.conditionExpectedValue)}):")
+                if (altEscaped.isNotBlank() && block.alternateBlockId !in indices)
+                    sb.appendLine("        bot.send_message(chat_id, render_template(\"$altEscaped\", user_obj, uid))")
+                sb.appendLine("        return $failure")
             }
 
-            sb.appendLine("    bot.send_message(chat_id, render_template(\"$escapedText\", user_obj, uid)$replyMarkupArg)")
+            if (rawText.isNotBlank() || hasKeyboard)
+                sb.appendLine("    bot.send_message(chat_id, render_template(${literal(rawText.ifBlank { block.title.ifBlank { "…" } })}, user_obj, uid)$replyMarkupArg)")
+            sb.appendLine("    return $next")
+            sb.appendLine("steps[$idx] = step_$idx")
             sb.appendLine()
         }
 
@@ -658,19 +703,13 @@ threading.Thread(target=_timer_$funcName, daemon=True).start()
 if __name__ == "__main__":
     logging.info("=== Запуск ${project.name} (Telebot) ===")
     try:
+        bot.get_me()
         bot.infinity_polling(timeout=20, long_polling_timeout=10)
     except (KeyboardInterrupt, SystemExit):
         logging.info("Бот остановлен пользователем.")
-    except Exception as e:
-        err_msg = str(e)
-        if "unauthorized" in err_msg.lower() or "token" in err_msg.lower() or "401" in err_msg:
-            logging.warning(f"Предупреждение: Telegram API отклонил токен ({err_msg}).")
-            logging.info("Бот остаётся активным в фоне (Sandbox Service).")
-            while True:
-                time.sleep(2)
-        else:
-            logging.error(f"Ошибка polling: {e}")
-            raise e
+    except Exception:
+        logging.error("Polling failed")
+        raise
 """.trimIndent())
 
         val rawRequirements = project.customFiles["requirements.txt"] ?: "pyTelegramBotAPI>=4.26.0\npython-dotenv\nrequests>=2.32.0\n"

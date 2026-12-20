@@ -1,5 +1,7 @@
 package com.bot.telegram.constructor.ui.studio
 
+import com.bot.telegram.constructor.model.flowProblems
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -137,6 +139,7 @@ fun validatePuzzleGraph(blocks: List<BotBlock>, isRu: Boolean): Map<String, Stri
             errors[b.id] = if (isRu) "К пазлу нет входящего перехода. Соедините его с выходом команды или другого узла." else "No incoming link. Connect an output of a command or another node."
         }
     }
+    errors.putAll(blocks.flowProblems(isRu))
     return errors
 }
 

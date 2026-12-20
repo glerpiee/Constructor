@@ -23,6 +23,13 @@ def token():
     return ''
 
 
+def matches_pattern(value, pattern):
+    try:
+        return bool(re.search(pattern, value))
+    except re.error:
+        return False
+
+
 def route(value, callback=False):
     target = GRAPH['links'].get(value) if callback else None
     for node in GRAPH['nodes']:
@@ -34,13 +41,13 @@ def route(value, callback=False):
         if ((kind == 'CALLBACK_QUERY' and value == pattern) or
             (kind == 'COMMAND' and re.split(r'[\s@]', value, 1)[0].lower() == '/' + pattern.lower()) or
             (kind == 'TEXT_EXACT' and value.casefold() == pattern.casefold()) or
-            (kind == 'TEXT_REGEX' and re.search(pattern, value))):
+            (kind == 'TEXT_REGEX' and matches_pattern(value, pattern))):
             target = node['id']
     seen, result = set(), []
     while target in NODES and target not in seen and len(seen) < 64:
         seen.add(target)
         current = NODES[target]
-        if 'send' in current:
+        if current.get('send') is not None:
             result.append(current['send'])
         target = current.get('next')
     return result

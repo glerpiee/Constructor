@@ -147,7 +147,7 @@ fun main(args: Array<String>) {
             }
         },
         visible = isWindowVisible,
-        title = if (hasActiveBots) "Constructor 1.2 • $activeRunningCount" else "Constructor 1.2",
+        title = if (hasActiveBots) "Constructor • $activeRunningCount" else "Constructor",
         icon = painterResource("app_icon.png"),
         state = windowState
     ) {
@@ -198,7 +198,7 @@ fun main(args: Array<String>) {
     if (traySupported && (keepAliveInTray || hasActiveBots || !isWindowVisible)) {
         Tray(
             icon = painterResource("app_icon.png"),
-            tooltip = if (isRuState) "Constructor 1.2 • Активно ботов: $activeRunningCount" else "Constructor 1.2 • Active bots: $activeRunningCount",
+            tooltip = if (isRuState) "Constructor • Активно ботов: $activeRunningCount" else "Constructor • Active bots: $activeRunningCount",
             onAction = { isWindowVisible = true },
             menu = {
                 Item(
@@ -344,22 +344,22 @@ private fun ConstructorDesktopRoot(
 
     fun restoreWorkspace() {
         DesktopUtils.pickFile(if (isRu) "Выберите файл бэкапа (.json)" else "Choose backup file")?.let { file ->
-            runCatching {
-                val pkg = BotPluginPackager.parseWorkspaceBackupJson(file.readText(Charsets.UTF_8)).getOrThrow()
-                scope.launch {
-                    pkg.projects.forEach { repository.saveProject(it) }
+            scope.launch {
+                runCatching {
+                    val pkg = BotPluginPackager.parseWorkspaceBackupJson(file.readText(Charsets.UTF_8)).getOrThrow()
+                    repository.mergeProjects(pkg.projects)
+                    if (pkg.plugins.isNotEmpty()) {
+                        plugins = com.bot.telegram.constructor.plugins.BotPluginEngine.ensureSystemPlugins(pkg.plugins)
+                        repository.savePlugins(plugins)
+                    }
+                    pkg.appearance?.let { updateAppearance(it) }
+                    showMessage(
+                        if (isRu) "Восстановлено: ${pkg.projects.size} ботов и ${pkg.plugins.size} плагинов"
+                        else "Restored ${pkg.projects.size} bots & ${pkg.plugins.size} plugins"
+                    )
+                }.onFailure {
+                    showMessage("${if (isRu) "Ошибка восстановления" else "Restore error"}: ${it.localizedMessage}")
                 }
-                if (pkg.plugins.isNotEmpty()) {
-                    plugins = com.bot.telegram.constructor.plugins.BotPluginEngine.ensureSystemPlugins(pkg.plugins)
-                    repository.savePlugins(plugins)
-                }
-                pkg.appearance?.let { updateAppearance(it) }
-                showMessage(
-                    if (isRu) "Восстановлено: ${pkg.projects.size} ботов и ${pkg.plugins.size} плагинов"
-                    else "Restored ${pkg.projects.size} bots & ${pkg.plugins.size} plugins"
-                )
-            }.onFailure {
-                showMessage("${if (isRu) "Ошибка восстановления" else "Restore error"}: ${it.localizedMessage}")
             }
         }
     }

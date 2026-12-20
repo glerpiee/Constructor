@@ -125,7 +125,7 @@ internal fun ThemePreview(ru: Boolean, tab: DockModuleTab, select: (DockModuleTa
                         }
                         Surface(shape = MaterialTheme.shapes.small, color = cs.secondaryContainer) {
                             Text(
-                                "v1.2",
+                                "v1.2.1",
                                 Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = cs.onSecondaryContainer,

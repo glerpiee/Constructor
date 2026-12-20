@@ -38,34 +38,26 @@ class ProjectRepository(private val context: Context) {
     private val _projectsFlow = MutableStateFlow<List<BotProject>>(emptyList())
     val projectsFlow = _projectsFlow.asStateFlow()
 
+    private val store = com.bot.telegram.constructor.model.ProjectStore(projectsFile)
+
     init {
         loadProjectsSync()
     }
 
     private fun loadProjectsSync() {
-        if (!projectsFile.exists()) {
-            _projectsFlow.value = emptyList()
-            saveProjectsToFile(emptyList())
-        } else {
-            try {
-                val json = projectsFile.readText()
-                val type = object : TypeToken<List<BotProject>>() {}.type
-                val list: List<BotProject>? = gson.fromJson(json, type)
-                val sanitized = list?.map { proj ->
-                    val cleanLanguage = (proj.language as? BotLanguage) ?: BotLanguage.PYTHON
-                    val files = proj.customFiles ?: emptyMap()
-                    proj.copy(
-                        language = cleanLanguage,
-                        blocks = proj.blocks ?: emptyList(),
-                        commands = proj.commands ?: emptyList(),
-                        customFiles = files
-                    )
-                } ?: emptyList()
-                _projectsFlow.value = sanitized
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _projectsFlow.value = emptyList()
-            }
+        _projectsFlow.value = store.load()
+    }
+
+    private fun saveProjectsToFile(list: List<BotProject>) = store.save(list)
+
+    suspend fun mergeProjects(incoming: List<BotProject>) = withContext(Dispatchers.IO) {
+        writeLock.withLock {
+            val replacements = incoming.associateBy { it.id }
+            val current = _projectsFlow.value
+            val existing = current.mapTo(mutableSetOf()) { it.id }
+            val merged = incoming.filterNot { it.id in existing } + current.map { replacements[it.id] ?: it }
+            saveProjectsToFile(merged)
+            _projectsFlow.value = merged
         }
     }
 
@@ -110,10 +102,6 @@ class ProjectRepository(private val context: Context) {
 
     fun getProject(id: String): BotProject? {
         return _projectsFlow.value.find { it.id == id }
-    }
-
-    private fun saveProjectsToFile(list: List<BotProject>) {
-        com.bot.telegram.constructor.model.WorkspaceFiles.replace(projectsFile, gson.toJson(list))
     }
 
     // --- Theme & Appearance Configuration ---
@@ -255,8 +243,10 @@ class ProjectRepository(private val context: Context) {
         try {
             val backup = gson.fromJson(backupJson, BackupData::class.java) ?: return@withContext false
             backup.projects?.let { restoredProjects ->
-                _projectsFlow.value = restoredProjects
-                saveProjectsToFile(restoredProjects)
+                writeLock.withLock {
+                    saveProjectsToFile(restoredProjects)
+                    _projectsFlow.value = restoredProjects
+                }
             }
             backup.settings?.let { s ->
                 val editor = prefs.edit()

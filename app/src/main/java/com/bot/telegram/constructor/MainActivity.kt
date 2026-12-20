@@ -410,23 +410,23 @@ fun BotAppRoot(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let {
-            runCatching {
-                val json = context.contentResolver.openInputStream(it)?.bufferedReader()?.use { r -> r.readText() } ?: ""
-                val pkg = BotPluginPackager.parseWorkspaceBackupJson(json).getOrThrow()
-                coroutineScope.launch {
-                    pkg.projects.forEach { p -> repository.saveProject(p) }
+            coroutineScope.launch {
+                runCatching {
+                    val json = context.contentResolver.openInputStream(it)?.bufferedReader()?.use { r -> r.readText() } ?: ""
+                    val pkg = BotPluginPackager.parseWorkspaceBackupJson(json).getOrThrow()
+                    repository.mergeProjects(pkg.projects)
+                    if (pkg.plugins.isNotEmpty()) {
+                        plugins = com.bot.telegram.constructor.plugins.BotPluginEngine.ensureSystemPlugins(pkg.plugins)
+                        repository.savePlugins(plugins)
+                    }
+                    pkg.appearance?.let { app -> updateAppearance(app) }
+                    showMessage(
+                        if (isRu) "Восстановлено: ${pkg.projects.size} ботов и ${pkg.plugins.size} плагинов"
+                        else "Restored ${pkg.projects.size} bots & ${pkg.plugins.size} plugins"
+                    )
+                }.onFailure { err ->
+                    showMessage("${if (isRu) "Ошибка бэкапа" else "Backup error"}: ${err.localizedMessage}", error = true)
                 }
-                if (pkg.plugins.isNotEmpty()) {
-                    plugins = com.bot.telegram.constructor.plugins.BotPluginEngine.ensureSystemPlugins(pkg.plugins)
-                    repository.savePlugins(plugins)
-                }
-                pkg.appearance?.let { app -> updateAppearance(app) }
-                showMessage(
-                    if (isRu) "Восстановлено: ${pkg.projects.size} ботов и ${pkg.plugins.size} плагинов"
-                    else "Restored ${pkg.projects.size} bots & ${pkg.plugins.size} plugins"
-                )
-            }.onFailure { err ->
-                showMessage("${if (isRu) "Ошибка бэкапа" else "Backup error"}: ${err.localizedMessage}", error = true)
             }
         }
     }

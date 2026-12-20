@@ -76,9 +76,13 @@ class GraphProgram(val nodes: List<GraphRule>, val links: Map<String,String>, va
                         val item = linkedMapOf<String,Any>("text" to button.text)
                         when (button.type) {
                             ButtonActionType.CALLBACK_DATA -> {
-                                val data = button.value.ifBlank { button.targetBlockId ?: button.id }
+                                val data = button.callbackKey()
                                 item["callback_data"] = data
-                                button.targetBlockId?.takeIf { it in ids }?.let { links[data]=it }
+                                button.targetBlockId?.takeIf { it.isNotBlank() }?.let { target ->
+                                    require(target in ids) { "Missing or disabled button target: $target" }
+                                    require(data !in links || links[data] == target) { "Ambiguous callback: $data" }
+                                    links[data] = target
+                                }
                             }
                             ButtonActionType.URL -> item["url"]=button.value
                             ButtonActionType.WEB_APP -> item["web_app"]=mapOf("url" to (button.webAppUrl ?: button.value))
@@ -102,7 +106,9 @@ class GraphProgram(val nodes: List<GraphRule>, val links: Map<String,String>, va
                     params["reply_markup"]=markup
                 }
                 val reply = if(params.isEmpty()) null else GraphReply("send"+(media?.first ?: "Message"),params)
-                GraphRule(b.id,b.triggerType.name,pattern,reply,b.yesTargetId ?: b.nextBlockId)
+                val next = b.yesTargetId?.takeIf { it.isNotBlank() } ?: b.nextBlockId?.takeIf { it.isNotBlank() }
+                require(next == null || next in ids) { "Missing or disabled target: $next" }
+                GraphRule(b.id,b.triggerType.name,pattern,reply,next)
             }
             val commands = project.commandsFor(active).filter { it.isEnabled && it.command.matches(Regex("[a-z0-9_]{1,32}")) }
                 .distinctBy { it.command }.take(100).map { mapOf("command" to it.command, "description" to it.description.ifBlank { it.command }.take(100)) }
