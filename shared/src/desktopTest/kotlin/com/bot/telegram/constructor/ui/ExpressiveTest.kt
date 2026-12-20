@@ -72,7 +72,8 @@ class ExpressiveTest {
         mainClock.autoAdvance = false
         onNodeWithTag("create-tile").performClick()
         mainClock.advanceTimeBy(128)
-        onNodeWithText("Отмена").performClick()
+        // The form is still clipped. Tap the exposed scrim below the growing tile.
+        onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(180f, 780f)) }
         mainClock.advanceTimeBy(416)
         onNodeWithTag("project-dialog").assertDoesNotExist()
         onNodeWithTag("operations").performClick()
