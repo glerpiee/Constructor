@@ -961,6 +961,7 @@ fun BotAppRoot(
             showImportBotDialog = false
         }
         ProjectDialog(isRu, showImportBotDialog, ::dismissCreate,
+            back = { action -> BackHandler(onBack = action) },
             save = { project ->
                 repository.saveProject(project)
                 selectedProjectId = project.id

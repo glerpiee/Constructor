@@ -217,6 +217,9 @@ fun BotConstructorTheme(
         headlineSmall = baseType.headlineSmall.copy(fontSize = 26.sp, lineHeight = 34.sp)
     )
     CompositionLocalProvider(
+        com.bot.telegram.constructor.ui.components.motion.LocalTransformOrigin provides remember {
+            com.bot.telegram.constructor.ui.components.motion.TransformOriginState()
+        },
         LocalCompactWindow provides compact,
         LocalWindowSizeClass provides sizeClass,
         LocalDensity provides scaled,

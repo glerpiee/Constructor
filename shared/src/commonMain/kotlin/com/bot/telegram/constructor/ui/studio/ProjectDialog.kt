@@ -18,8 +18,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.bot.telegram.constructor.importer.*
 import com.bot.telegram.constructor.model.*
 import com.bot.telegram.constructor.ui.components.controls.BotSegmentedControl
@@ -52,6 +50,7 @@ fun ProjectDialog(
     onAssistant: (BotLanguage, String) -> Unit,
     modifier: Modifier = Modifier,
     dropped: ProjectEntry? = null,
+    back: @Composable (() -> Unit) -> Unit = {},
 ) {
     fun l(r: String, en: String) = if (ru) r else en
     var importing by rememberSaveable { mutableStateOf(startImport) }
@@ -68,7 +67,7 @@ fun ProjectDialog(
     val enabled = !saving && !loading
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
-    val reduced = LocalReduceMotion.current
+    
     val cs = MaterialTheme.colorScheme
     fun request(block: suspend () -> BotProject) {
         if (!enabled) return
@@ -125,14 +124,9 @@ fun ProjectDialog(
             finally { saving = false }
         }
     }
-    Dialog(onDismissRequest = { if (!saving) dismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = modifier.imePadding().padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().wrapContentHeight()
-                .then(if (reduced) Modifier else Modifier.animateContentSize()).testTag("project-dialog"),
-            shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh,
-            border = BorderStroke(1.dp, cs.outlineVariant),
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    com.bot.telegram.constructor.ui.components.motion.ContainerTransform(dismiss, !saving, modifier, back) { close ->
+        Box(Modifier.fillMaxSize().testTag("project-dialog")) {
+            Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(if (importing) l("Импорт проекта", "Import project") else l("Создать проект", "Create project"),
                     style = MaterialTheme.typography.headlineSmall)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -202,7 +196,7 @@ fun ProjectDialog(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically) {
-                    TextButton(dismiss, enabled = !saving) { Text(l("Отмена", "Cancel")) }
+                    TextButton(close, enabled = !saving) { Text(l("Отмена", "Cancel")) }
                     Button(::submit, enabled = enabled && when {
                         !importing -> title.isNotBlank()
                         paste -> code.isNotBlank()
