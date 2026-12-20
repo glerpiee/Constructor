@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.desktop
 
+import com.bot.telegram.constructor.ui.components.motion.Operations
 import com.bot.telegram.constructor.ui.studio.assistant.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
@@ -332,12 +333,17 @@ private fun ConstructorDesktopRoot(
             if (isRu) "Полный бэкап Constructor" else "Full Constructor Backup",
             "constructor-backup.botplugin-backup.json"
         )?.let { dest ->
-            runCatching {
-                val json = BotPluginPackager.exportWorkspaceBackupJson(projects, plugins, appearanceState)
-                dest.writeText(json, Charsets.UTF_8)
-                showMessage(if (isRu) "Бэкап сохранён: ${dest.name}" else "Backup saved: ${dest.name}")
-            }.onFailure {
-                showMessage("Error: ${it.localizedMessage}")
+            scope.launch {
+                try {
+                    Operations.track(if (isRu) "Резервная копия" else "Backup") {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val json = BotPluginPackager.exportWorkspaceBackupJson(projects, plugins, appearanceState)
+                            dest.writeText(json, Charsets.UTF_8)
+                        }
+                    }
+                    showMessage(if (isRu) "Бэкап сохранён" else "Backup saved")
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { showMessage(e.localizedMessage ?: "Backup failed") }
             }
         }
     }

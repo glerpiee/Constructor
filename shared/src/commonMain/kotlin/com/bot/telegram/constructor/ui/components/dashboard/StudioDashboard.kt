@@ -65,6 +65,8 @@ fun StudioDashboard(
     var compact by rememberSaveable { mutableStateOf(false) }
     var byName by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var tasks by remember { mutableStateOf(false) }
+    val recent = Operations.recent
     val visible = remember(projects, mode, query, byName, activeIds) {
         val filtered = projects.filter { p ->
             p.name.contains(query.trim(), true) && when (mode) {
@@ -92,6 +94,14 @@ fun StudioDashboard(
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Constructor", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                    TransformSource("operations", cs.secondaryContainer, Modifier.size(48.dp), { tasks = true }) { m, click ->
+                        IconButton(click, m.testTag("operations")) {
+                            BadgedBox(badge = {
+                                val active = recent.count { it.state == Operation.State.ACTIVE } + activeIds.size
+                                if (active > 0) Badge { Text(active.toString()) }
+                            }) { Icon(Icons.Default.History, l("Операции","Operations")) }
+                        }
+                    }
                     TransformSource("quick", cs.primary, Modifier.size(52.dp), create) { m, click ->
                         FilledIconButton(click, m.testTag("new-bot"), shape = CircleShape) {
                             Icon(Icons.Default.Add, l("Создать бота","Create bot"))
@@ -196,6 +206,40 @@ fun StudioDashboard(
                         }
                     } }
                     repeat(columns-row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+    if (tasks) ContainerTransform({ tasks = false }) { close ->
+        Column(Modifier.fillMaxSize().padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(l("Операции","Operations"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(close) { Icon(Icons.Default.Close, l("Закрыть","Close")) }
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (activeIds.isEmpty() && recent.isEmpty()) item {
+                    Text(l("В этой сессии ещё нет операций","No operations this session"))
+                }
+                items(projects.filter { it.id in activeIds }) { bot ->
+                    ListItem(headlineContent = { Text(bot.name) },
+                        supportingContent = { Text(l("Бот запущен","Running")) },
+                        trailingContent = { TextButton({ logs(bot) }) { Text(l("Журнал","Logs")) } })
+                }
+                items(recent) { task ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                                when (task.state) {
+                                    Operation.State.ACTIVE -> Working(l("Выполняется","Running"))
+                                    Operation.State.DONE -> Text(l("Готово","Done"))
+                                    Operation.State.FAILED -> Text(l("Ошибка","Failed"), color = cs.error)
+                                    Operation.State.CANCELLED -> Text(l("Отменено","Cancelled"))
+                                }
+                            }
+                            task.cancel?.let { job -> TextButton({ job.cancel() }) { Text(l("Отмена","Cancel")) } }
+                        }
+                    }
                 }
             }
         }

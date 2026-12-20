@@ -38,6 +38,7 @@ fun PluginsStudioScreen(
     val assistant = LocalOpenAssistant.current
     var expandedPluginId by remember { mutableStateOf<String?>(null) }
 
+    var query by remember { mutableStateOf("") }
     val installed = remember(plugins) { BotPluginEngine.distinctCatalog(plugins) }
     BoxWithConstraints(modifier = modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         val columns = if (maxWidth >= 840.dp) 2 else 1
@@ -87,7 +88,13 @@ fun PluginsStudioScreen(
                     }
                 }
             } else {
-                val rows = installed.chunked(columns)
+                item {
+                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text(if (isRu) "Поиск плагинов" else "Find plugins") })
+                }
+                val rows = installed.filter { it.name.contains(query.trim(), true) ||
+                    it.pluginKey.orEmpty().contains(query.trim(), true) }.chunked(columns)
+                if (rows.isEmpty()) item { Text(if (isRu) "Ничего не найдено" else "No matches") }
                 itemsIndexed(rows, key = { _, row -> row.first().id }, contentType = { _, _ -> "plugin-row" }) { _, row ->
                     Row(Modifier.fillMaxWidth().animateItem(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { plugin ->

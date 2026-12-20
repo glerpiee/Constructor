@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.studio
 
+import com.bot.telegram.constructor.ui.components.motion.Operations
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -77,12 +78,14 @@ fun ProjectDialog(
         selected = null
         operation = scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
+                val result = Operations.track(l("Импорт", "Import"), true) {
+                    withContext(Dispatchers.IO) {
                     val parsed = block()
                     ensureActive()
                     val report = ProjectSecurityValidator.validateProjectFiles(parsed.customFiles)
                     require(report.isAllowed) { report.errorMessage.orEmpty() }
                     parsed.onCanvas(1f)
+                    }
                 }
                 selected = result
                 title = result.name.take(100)
@@ -128,7 +131,7 @@ fun ProjectDialog(
                     require(validation.isAllowed) { validation.errorMessage.orEmpty() }
                     project
                 }
-                save(result)
+                Operations.track(l("Сохранение проекта", "Save project")) { save(result) }
             } catch (cancel: CancellationException) { throw cancel }
             catch (error: Exception) { failure = error.message ?: l("Не удалось сохранить проект", "Could not save the project") }
             finally { saving = false }

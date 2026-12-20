@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor
 
+import com.bot.telegram.constructor.ui.components.motion.Operations
 import com.bot.telegram.constructor.ui.studio.assistant.*
 import android.content.ClipboardManager
 import android.content.Context
@@ -445,14 +446,20 @@ fun BotAppRoot(
     }
 
     fun exportWorkspaceBackup() {
-        runCatching {
-            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            val dir = File(downloadsDir, "BotConstructor").apply { mkdirs() }
-            val file = File(dir, "constructor-backup.botplugin-backup.json")
-            file.writeText(BotPluginPackager.exportWorkspaceBackupJson(projects, plugins, appearanceState), Charsets.UTF_8)
-            exportSuccessInfo = ExportSuccessInfo(file.name, file.absolutePath, file)
-        }.onFailure {
-            exportErrorText = it.localizedMessage
+        coroutineScope.launch {
+            try {
+                val file = Operations.track(if (isRu) "Резервная копия" else "Backup") {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                        val dir = File(downloads, "BotConstructor").apply { mkdirs() }
+                        File(dir, "constructor-backup.botplugin-backup.json").also {
+                            it.writeText(BotPluginPackager.exportWorkspaceBackupJson(projects, plugins, appearanceState), Charsets.UTF_8)
+                        }
+                    }
+                }
+                exportSuccessInfo = ExportSuccessInfo(file.name, file.absolutePath, file)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { exportErrorText = e.localizedMessage ?: "Backup failed" }
         }
     }
 

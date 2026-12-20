@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.studio
 
+import com.bot.telegram.constructor.ui.components.motion.Operations
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import com.bot.telegram.constructor.ui.components.motion.ExpandableSection
@@ -125,7 +126,7 @@ private fun SourceWorkspace(
             try {
                 val check = ProjectSecurityValidator.validateProjectFiles(updated.customFiles)
                 require(check.isAllowed) { check.errorMessage.orEmpty() }
-                onSave(updated)
+                Operations.track(if (ru) "Сохранение кода" else "Save source") { onSave(updated) }
                 session.markSaved(updated)
                 leave(next,updated)
             } catch (e: CancellationException) { throw e }
