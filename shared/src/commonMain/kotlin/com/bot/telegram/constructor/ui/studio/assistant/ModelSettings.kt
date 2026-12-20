@@ -158,6 +158,25 @@ private fun ProfileEditor(ai: AssistantController, edit: ModelProfile, ru: Boole
         val cell = Modifier.width(if (columns == 1) maxWidth else (maxWidth - 12.dp) / 2)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp), maxItemsInEachRow = columns) {
+            ProtocolPicker(protocol, ai.desktop, ru, cell) { next ->
+                if (protocol != next) {
+                    protocol = next
+                    endpoint = next.base
+                    model = ""
+                    token = ""
+                    password = ""
+                    keep = false
+                    error = null
+                }
+            }
+            if (!protocol.cli) ModelField(l("Адрес API", "API URL"), endpoint, cell.testTag("profile-url"), KeyboardType.Uri) {
+                endpoint = it.take(1000)
+            }
+            ModelField(if (protocol.cli) l("Модель или по умолчанию", "Model or default") else l("Модель", "Model"),
+                model, cell.testTag("profile-model")) { model = it.take(256) }
+            if (!protocol.cli) ModelField(if (retain) l("Новый ключ API", "Replace API key") else l("Ключ API", "API key"),
+                token, cell.testTag("profile-key"), KeyboardType.Password) { token = it.take(5000) }
+            ModelField(l("Название профиля", "Profile name"), name, cell.testTag("profile-label")) { name = it.take(80) }
             if (protocol == Protocol.CHAT) {
                 var presets by remember { mutableStateOf(false) }
                 Box(cell) {
@@ -185,25 +204,6 @@ private fun ProfileEditor(ai: AssistantController, edit: ModelProfile, ru: Boole
                     }
                 }
             }
-            ProtocolPicker(protocol, ai.desktop, ru, cell) { next ->
-                if (protocol != next) {
-                    protocol = next
-                    endpoint = next.base
-                    model = ""
-                    token = ""
-                    password = ""
-                    keep = false
-                    error = null
-                }
-            }
-            if (!protocol.cli) ModelField(l("Адрес API", "API URL"), endpoint, cell.testTag("profile-url"), KeyboardType.Uri) {
-                endpoint = it.take(1000)
-            }
-            ModelField(if (protocol.cli) l("Модель или по умолчанию", "Model or default") else l("Модель", "Model"),
-                model, cell.testTag("profile-model")) { model = it.take(256) }
-            if (!protocol.cli) ModelField(if (retain) l("Новый ключ API", "Replace API key") else l("Ключ API", "API key"),
-                token, cell.testTag("profile-key"), KeyboardType.Password) { token = it.take(5000) }
-            ModelField(l("Название профиля", "Profile name"), name, cell.testTag("profile-label")) { name = it.take(80) }
             if (!protocol.cli && token.isNotBlank()) ModelField(l("Пароль для ключа", "Key password"),
                 password, cell.testTag("profile-password"), KeyboardType.Password) { password = it }
         }
