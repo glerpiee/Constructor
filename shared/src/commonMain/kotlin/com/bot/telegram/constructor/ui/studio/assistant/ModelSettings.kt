@@ -177,6 +177,33 @@ private fun ProfileEditor(ai: AssistantController, edit: ModelProfile, ru: Boole
             if (!protocol.cli) ModelField(if (retain) l("Новый ключ API", "Replace API key") else l("Ключ API", "API key"),
                 token, cell.testTag("profile-key"), KeyboardType.Password) { token = it.take(5000) }
             ModelField(l("Название профиля", "Profile name"), name, cell.testTag("profile-label")) { name = it.take(80) }
+            if (protocol == Protocol.CHAT) {
+                var presets by remember { mutableStateOf(false) }
+                Box(cell) {
+                    OutlinedButton({ presets = true }, Modifier.fillMaxWidth(), enabled = !waiting) {
+                        Text(l("Выбрать провайдера", "Choose provider"))
+                    }
+                    DropdownMenu(presets, { presets = false }) {
+                        mapOf("OpenAI" to Protocol.CHAT.base,
+                            "OpenRouter" to "https://openrouter.ai/api/v1",
+                            "DeepSeek" to "https://api.deepseek.com/v1",
+                            "Mistral" to "https://api.mistral.ai/v1",
+                            "LM Studio" to "http://127.0.0.1:1234/v1").forEach { (provider, url) ->
+                            DropdownMenuItem(text = { Text(provider) }, onClick = {
+                                presets = false
+                                if (endpoint != url) {
+                                    token = ""
+                                    password = ""
+                                    keep = false
+                                    model = ""
+                                    endpoint = url
+                                    name = provider
+                                }
+                            })
+                        }
+                    }
+                }
+            }
             if (!protocol.cli && token.isNotBlank()) ModelField(l("Пароль для ключа", "Key password"),
                 password, cell.testTag("profile-password"), KeyboardType.Password) { password = it }
         }

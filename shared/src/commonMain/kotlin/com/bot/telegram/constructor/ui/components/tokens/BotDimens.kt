@@ -62,3 +62,20 @@ fun rememberBotWindowSizeClass(maxWidth: Dp): BotWindowSizeClass = when {
     maxWidth < 1040.dp -> BotWindowSizeClass.Medium
     else -> BotWindowSizeClass.Expanded
 }
+
+object StudioMotion {
+    const val widthLead = .35f
+    const val press = 110
+    const val reveal = 160
+    const val morph = 260
+    const val expand = 410
+    const val collapse = 330
+}
+
+object StudioGeometry {
+    val tile = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+    val feature = androidx.compose.foundation.shape.RoundedCornerShape(32.dp, 32.dp, 12.dp, 32.dp)
+    val trigger = androidx.compose.foundation.shape.RoundedCornerShape(32.dp, 32.dp, 12.dp, 12.dp)
+    val branch = androidx.compose.foundation.shape.CutCornerShape(18.dp)
+    val action = androidx.compose.foundation.shape.RoundedCornerShape(14.dp, 28.dp, 28.dp, 14.dp)
+}

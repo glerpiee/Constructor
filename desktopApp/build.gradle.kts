@@ -29,7 +29,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe,
             )
             packageName = "Constructor"
-            packageVersion = "1.2.0"
+            packageVersion = "1.2.1"
             description = "BotConstructor — Visual & Code Studio for Telegram Bots"
             copyright = "© 2026 BotConstructor Contributors"
             vendor = "BotConstructor"
@@ -167,7 +167,7 @@ val prepareWindowsLaunchers = tasks.register("prepareWindowsLaunchers") {
             Set fso = CreateObject("Scripting.FileSystemObject")
             Set sh = CreateObject("WScript.Shell")
             dir = fso.GetParentFolderName(WScript.ScriptFullName)
-            lnkPath = sh.SpecialFolders("Desktop") & "\Constructor 1.2.lnk"
+            lnkPath = sh.SpecialFolders("Desktop") & "\Constructor.lnk"
             Set lnk = sh.CreateShortcut(lnkPath)
             javaBin = dir & "\runtime\bin\javaw.exe"
             If Not fso.FileExists(javaBin) Then javaBin = "javaw"
@@ -176,14 +176,14 @@ val prepareWindowsLaunchers = tasks.register("prepareWindowsLaunchers") {
             lnk.WorkingDirectory = dir
             lnk.IconLocation = dir & "\app_icon.ico"
             lnk.Save
-            MsgBox "Ярлык Constructor 1.2 создан на рабочем столе!", 64, "Constructor 1.2"
+            MsgBox "Ярлык Constructor создан на рабочем столе!", 64, "Constructor"
             """.trimIndent().replace("\n", "\r\n"),
             Charsets.UTF_8
         )
 
         File(dir, "README-Windows.txt").writeText(
             """
-            Constructor 1.2 - Standalone Windows x64 Portable Edition (Java Embedded)
+            Constructor - Standalone Windows x64 Portable Edition (Java Embedded)
             ==========================================================================
             Ничего скачивать и устанавливать НЕ нужно (Java 21 JRE уже внутри папки runtime\).
 

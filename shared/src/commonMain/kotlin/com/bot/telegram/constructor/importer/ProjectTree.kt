@@ -64,6 +64,14 @@ class ProjectTree {
                 parent = parent.substringBeforeLast('/', "")
             }
         }
+        if (files.size == 1 && files.keys.single().endsWith(".json", true)) {
+            val imported = com.bot.telegram.constructor.bridger.BotBridgerGraphCodec
+                .importGraphJsonToProject(files.values.single()).getOrThrow()
+            require(imported.blocks.isNotEmpty() && imported.blocks.distinctBy { it.id }.size == imported.blocks.size) {
+                "Ожидается граф Constructor с уникальными узлами"
+            }
+            return imported.copy(id = com.bot.telegram.constructor.platform.newId(), isImported = true)
+        }
         return BotImporter.importFiles(files, name)
     }
 

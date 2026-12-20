@@ -73,29 +73,27 @@ class DesktopRepository {
     private val _projectsFlow = MutableStateFlow<List<BotProject>>(emptyList())
     val projectsFlow: StateFlow<List<BotProject>> = _projectsFlow.asStateFlow()
 
+    private val store = com.bot.telegram.constructor.model.ProjectStore(projectsFile)
+
     init {
         loadProjectsSync()
     }
 
     private fun loadProjectsSync() {
-        if (!projectsFile.exists()) {
-            _projectsFlow.value = emptyList()
-            saveProjectsToFile(emptyList())
-            return
-        }
-        try {
-            val json = projectsFile.readText(Charsets.UTF_8)
-            val type = object : TypeToken<List<BotProject>>() {}.type
-            val list: List<BotProject>? = gson.fromJson(json, type)
-            _projectsFlow.value = list ?: emptyList()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            _projectsFlow.value = emptyList()
-        }
+        _projectsFlow.value = store.load()
     }
 
-    private fun saveProjectsToFile(list: List<BotProject>) {
-        com.bot.telegram.constructor.model.WorkspaceFiles.replace(projectsFile, gson.toJson(list))
+    private fun saveProjectsToFile(list: List<BotProject>) = store.save(list)
+
+    suspend fun mergeProjects(incoming: List<BotProject>) = withContext(Dispatchers.IO) {
+        writeLock.withLock {
+            val replacements = incoming.associateBy { it.id }
+            val current = _projectsFlow.value
+            val existing = current.mapTo(mutableSetOf()) { it.id }
+            val merged = incoming.filterNot { it.id in existing } + current.map { replacements[it.id] ?: it }
+            saveProjectsToFile(merged)
+            _projectsFlow.value = merged
+        }
     }
 
     suspend fun saveViewport(id: String, x: Float, y: Float, zoom: Float, density: Float) = withContext(Dispatchers.IO) {
@@ -328,10 +326,7 @@ object DesktopBotManager {
                 val command: List<String> = when (project.language) {
                     BotLanguage.PYTHON -> {
                         val pythonBin = findPython3()
-                        val entryFile = files.keys.find { it == "main.py" }
-                            ?: files.keys.find { it == "bot.py" || it == "app.py" || it == "run.py" }
-                            ?: files.keys.find { it.endsWith(".py") && !it.contains("__init__") }
-                            ?: "main.py"
+                        val entryFile = com.bot.telegram.constructor.generator.LaunchFiles.entryPoint(files, project.language)
 
                         val venvDir = File(projectDir, ".venv")
                         val venvPython = File(venvDir, if (DesktopPlatform.isWindows) "Scripts/python.exe" else "bin/python")
@@ -347,14 +342,17 @@ object DesktopBotManager {
                             check(venvProc.waitFor() == 0) { "Не удалось создать .venv" }
                         }
 
-                        if (needAutoVenv && reqFile.exists() && reqFile.readText().isNotBlank() && venvPython.exists()) {
+                        val stamp = File(venvDir, "constructor-requirements.txt")
+                        if (needAutoVenv && reqFile.isFile && reqFile.readText().isNotBlank() && venvPython.exists() &&
+                            (!stamp.isFile || !stamp.readBytes().contentEquals(reqFile.readBytes()))) {
                             appendLog(project.id, "[INFO] Установка зависимостей (--prefer-binary)...", isRu)
                             val pipProc = ProcessBuilder(
                                 venvPython.absolutePath, "-m", "pip", "install", "--prefer-binary", "-r", "requirements.txt"
                             ).directory(projectDir).redirectErrorStream(true).start()
                             pipProc.inputStream.bufferedReader().forEachLine { appendLog(project.id, it, isRu) }
                             check(pipProc.waitFor() == 0) { "Не удалось установить зависимости" }
-                        } else if (!repo.isRuntimeSetupEnabled()) {
+                            reqFile.copyTo(stamp, overwrite = true)
+                        } else if (!needAutoVenv) {
                             appendLog(
                                 project.id,
                                 if (isRu) "[WARNING] Изолированное окружение .venv не включено. Включите его в Настройки -> Constructor Runtime."
@@ -368,9 +366,7 @@ object DesktopBotManager {
                         listOf(activePy, "-u", entryFile)
                     }
                     BotLanguage.CPP -> {
-                        val entryFile = files.keys.find { it == "main.cpp" }
-                            ?: files.keys.find { it.endsWith(".cpp") || it.endsWith(".cc") }
-                            ?: "main.cpp"
+                        val entryFile = com.bot.telegram.constructor.generator.LaunchFiles.entryPoint(files, project.language)
                         val outBin = File(projectDir, if (DesktopPlatform.isWindows) "bot_bin.exe" else "bot_bin").absolutePath
                         val compiler = findCppCompiler()
                         appendLog(project.id, "[INFO] Компиляция C++ ($compiler, $entryFile)...", isRu)
@@ -428,7 +424,7 @@ object DesktopBotManager {
                 }
 
                 val code = process.waitFor()
-                processes.remove(project.id)
+                if (!processes.remove(project.id, process)) return@launch
                 appendLog(
                     project.id,
                     if (code == 0) {

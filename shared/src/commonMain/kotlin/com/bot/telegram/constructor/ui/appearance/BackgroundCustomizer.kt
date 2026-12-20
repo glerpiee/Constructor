@@ -31,13 +31,11 @@ fun BackgroundCustomizerLayer(
     content: @Composable () -> Unit
 ) {
     val surfaceColor = MaterialTheme.colorScheme.surface
-    val bitmap by produceState<ImageBitmap?>(null, appearance.customPhotoPath, appearance.backgroundMode) {
-        value = null
-        if (appearance.backgroundMode == AppBackgroundMode.CUSTOM_PHOTO) {
-            value = withContext(Dispatchers.IO) { loadPlatformImageBitmap(appearance.customPhotoPath) }
-        }
+    val photoBitmap = com.bot.telegram.constructor.ui.theme.LocalWallpaper.current?.image
+    val scheme = MaterialTheme.colorScheme
+    val veil = androidx.compose.runtime.remember(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant, appearance.photoDimmer) {
+        com.bot.telegram.constructor.ui.theme.photoVeil(scheme, appearance.photoDimmer)
     }
-    val photoBitmap = bitmap
 
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -51,7 +49,7 @@ fun BackgroundCustomizerLayer(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = appearance.photoDimmer.coerceIn(0.10f, 0.85f)))
+                        .background(veil)
                 )
             }
             appearance.backgroundMode == AppBackgroundMode.CUSTOM_COLOR_GRADIENT -> {

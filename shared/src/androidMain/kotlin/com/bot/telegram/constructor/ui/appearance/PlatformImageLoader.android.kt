@@ -10,6 +10,12 @@ actual fun loadPlatformImageBitmap(path: String?): ImageBitmap? {
     return runCatching {
         val file = File(path)
         if (!file.exists()) return null
-        BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, options)
+        while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize.coerceAtLeast(1) > 2560) {
+            options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
+        }
+        options.inJustDecodeBounds = false
+        BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
     }.getOrNull()
 }

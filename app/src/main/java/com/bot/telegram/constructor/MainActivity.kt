@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor
 
+import com.bot.telegram.constructor.ui.components.motion.Operations
 import com.bot.telegram.constructor.ui.studio.assistant.*
 import android.content.ClipboardManager
 import android.content.Context
@@ -371,17 +372,17 @@ fun BotAppRoot(
     val wallpaperPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        uri?.let {
-            val savedPath = repository.saveBackgroundPhotoFromUri(it)
+        if (uri != null) coroutineScope.launch {
+            val savedPath = withContext(Dispatchers.IO) { repository.saveBackgroundPhotoFromUri(uri) }
             if (savedPath != null) {
-                updateAppearance(
-                    appearanceState.copy(
-                        backgroundMode = AppBackgroundMode.CUSTOM_PHOTO,
-                        customPhotoPath = savedPath
-                    )
-                )
+                onChangeColorPreset("dynamic")
+                updateAppearance(appearanceState.copy(
+                    backgroundMode = AppBackgroundMode.CUSTOM_PHOTO,
+                    dynamicFromBackground = true,
+                    customPhotoPath = savedPath
+                ))
                 showMessage(if (isRu) "Фотография фона обновлена!" else "Background updated!")
-            }
+            } else showMessage(if (isRu) "Не удалось открыть фото" else "Could not open image", error = true)
         }
     }
 
@@ -410,23 +411,23 @@ fun BotAppRoot(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let {
-            runCatching {
-                val json = context.contentResolver.openInputStream(it)?.bufferedReader()?.use { r -> r.readText() } ?: ""
-                val pkg = BotPluginPackager.parseWorkspaceBackupJson(json).getOrThrow()
-                coroutineScope.launch {
-                    pkg.projects.forEach { p -> repository.saveProject(p) }
+            coroutineScope.launch {
+                runCatching {
+                    val json = context.contentResolver.openInputStream(it)?.bufferedReader()?.use { r -> r.readText() } ?: ""
+                    val pkg = BotPluginPackager.parseWorkspaceBackupJson(json).getOrThrow()
+                    repository.mergeProjects(pkg.projects)
+                    if (pkg.plugins.isNotEmpty()) {
+                        plugins = com.bot.telegram.constructor.plugins.BotPluginEngine.ensureSystemPlugins(pkg.plugins)
+                        repository.savePlugins(plugins)
+                    }
+                    pkg.appearance?.let { app -> updateAppearance(app) }
+                    showMessage(
+                        if (isRu) "Восстановлено: ${pkg.projects.size} ботов и ${pkg.plugins.size} плагинов"
+                        else "Restored ${pkg.projects.size} bots & ${pkg.plugins.size} plugins"
+                    )
+                }.onFailure { err ->
+                    showMessage("${if (isRu) "Ошибка бэкапа" else "Backup error"}: ${err.localizedMessage}", error = true)
                 }
-                if (pkg.plugins.isNotEmpty()) {
-                    plugins = com.bot.telegram.constructor.plugins.BotPluginEngine.ensureSystemPlugins(pkg.plugins)
-                    repository.savePlugins(plugins)
-                }
-                pkg.appearance?.let { app -> updateAppearance(app) }
-                showMessage(
-                    if (isRu) "Восстановлено: ${pkg.projects.size} ботов и ${pkg.plugins.size} плагинов"
-                    else "Restored ${pkg.projects.size} bots & ${pkg.plugins.size} plugins"
-                )
-            }.onFailure { err ->
-                showMessage("${if (isRu) "Ошибка бэкапа" else "Backup error"}: ${err.localizedMessage}", error = true)
             }
         }
     }
@@ -445,14 +446,20 @@ fun BotAppRoot(
     }
 
     fun exportWorkspaceBackup() {
-        runCatching {
-            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            val dir = File(downloadsDir, "BotConstructor").apply { mkdirs() }
-            val file = File(dir, "constructor-backup.botplugin-backup.json")
-            file.writeText(BotPluginPackager.exportWorkspaceBackupJson(projects, plugins, appearanceState), Charsets.UTF_8)
-            exportSuccessInfo = ExportSuccessInfo(file.name, file.absolutePath, file)
-        }.onFailure {
-            exportErrorText = it.localizedMessage
+        coroutineScope.launch {
+            try {
+                val file = Operations.track(if (isRu) "Резервная копия" else "Backup") {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                        val dir = File(downloads, "BotConstructor").apply { mkdirs() }
+                        File(dir, "constructor-backup.botplugin-backup.json").also {
+                            it.writeText(BotPluginPackager.exportWorkspaceBackupJson(projects, plugins, appearanceState), Charsets.UTF_8)
+                        }
+                    }
+                }
+                exportSuccessInfo = ExportSuccessInfo(file.name, file.absolutePath, file)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { exportErrorText = e.localizedMessage ?: "Backup failed" }
         }
     }
 
@@ -630,6 +637,7 @@ fun BotAppRoot(
                             SmartBuilderWorkspace(
                                 assistantVisible = assistant.editorPanel,
                                 onAssistant = { build -> assistant.openEditor(selectedProject, if (build) AssistantTask.BUILD else AssistantTask.EDIT) },
+                                starting = runningBots[selectedProject.id]?.status == BotStatus.STARTING,
                                 running = runningBots[selectedProject.id]?.status in setOf(BotStatus.RUNNING, BotStatus.PAUSED),
                                 terminal = { close -> TerminalScreen(isRu = isRu, onBack = close, onInstallRequest = { showRuntimeInstallDialog = true }) },
                                 systemBack = { action -> BackHandler(onBack = action) },
@@ -961,6 +969,7 @@ fun BotAppRoot(
             showImportBotDialog = false
         }
         ProjectDialog(isRu, showImportBotDialog, ::dismissCreate,
+            back = { action -> BackHandler(onBack = action) },
             save = { project ->
                 repository.saveProject(project)
                 selectedProjectId = project.id

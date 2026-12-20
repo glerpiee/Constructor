@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.studio
 
+import com.bot.telegram.constructor.ui.components.motion.Operations
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import com.bot.telegram.constructor.ui.components.motion.ExpandableSection
@@ -125,7 +126,7 @@ private fun SourceWorkspace(
             try {
                 val check = ProjectSecurityValidator.validateProjectFiles(updated.customFiles)
                 require(check.isAllowed) { check.errorMessage.orEmpty() }
-                onSave(updated)
+                Operations.track(if (ru) "Сохранение кода" else "Save source") { onSave(updated) }
                 session.markSaved(updated)
                 leave(next,updated)
             } catch (e: CancellationException) { throw e }
@@ -249,7 +250,7 @@ private fun SourceWorkspace(
                 Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
                 IconButton({ message=null }) { Icon(Icons.Default.Close,if(ru) "Скрыть" else "Dismiss") }
             } }
-            if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (saving) com.bot.telegram.constructor.ui.components.motion.Working(if (ru) "Сохранение" else "Saving")
             MaterialTabContent(session.name, Modifier.weight(1f).fillMaxWidth()) { path ->
                 SourceDocument(path, session.buffers.getValue(path), panes.getValue(path), saving || session.name != path, dark)
             }

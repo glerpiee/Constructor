@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.studio
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
@@ -74,7 +75,8 @@ fun InteractiveSandboxDialog(
             if (id != null && id != session.activeBotId) session = session.switchBot(id)
         }
     }
-    var inputText by remember { mutableStateOf("") }
+    var lastInput by remember(project.id, session.activeBotId) { mutableStateOf("") }
+    var inputText by remember(project.id, session.activeBotId) { mutableStateOf("") }
     var showDbInspector by remember { mutableStateOf(false) }
     var mediaError by remember { mutableStateOf<String?>(null) }
     var showMediaAttachBar by remember { mutableStateOf(false) }
@@ -117,68 +119,27 @@ fun InteractiveSandboxDialog(
         }
     }
 
-    val reduce = LocalReduceMotion.current
-    val sideChatVisible = remember(reduce) { MutableTransitionState(reduce).apply { targetState = true } }
-    var collapsed by remember(project.id) { mutableStateOf(false) }
-    var shift by remember(project.id) { mutableStateOf(Offset.Zero) }
     var showIdentity by remember { mutableStateOf(false) }
     fun sendText() {
         val text = inputText.trim()
         if (text.isNotEmpty()) {
+            lastInput = text
             inputText = ""
             session = BotSandboxEngine.sendUserText(project, session, text)
         }
     }
 
 
-    BoxWithConstraints(
-        modifier.fillMaxSize().zIndex(8f).imePadding().safeDrawingPadding().padding(10.dp),
-        contentAlignment = Alignment.BottomEnd,
+    Surface(
+        modifier = modifier.fillMaxSize().zIndex(8f).testTag("simulator-screen"),
+        color = MaterialTheme.colorScheme.surface,
     ) {
-        val density = LocalDensity.current
-        val panelWidth = minOf(maxWidth, if (collapsed) 256.dp else 436.dp)
-        val panelHeight = minOf(maxHeight, if (collapsed) 62.dp else 540.dp)
-        val maxX = with(density) { (maxWidth - panelWidth).toPx().coerceAtLeast(0f) }
-        val maxY = with(density) { (maxHeight - panelHeight).toPx().coerceAtLeast(0f) }
-        val handle = Modifier.pointerInput(maxX, maxY) {
-            detectDragGestures { change, amount ->
-                change.consume()
-                shift = Offset(
-                    (shift.x.coerceIn(-maxX, 0f) + amount.x).coerceIn(-maxX, 0f),
-                    (shift.y.coerceIn(-maxY, 0f) + amount.y).coerceIn(-maxY, 0f),
-                )
-            }
-        }
-            androidx.compose.animation.AnimatedVisibility(
-                visibleState = sideChatVisible,
-                enter = if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInHorizontally(
-                    initialOffsetX = { it / 2 },
-                    animationSpec = androidx.compose.animation.core.tween(180)
-                ) + androidx.compose.animation.scaleIn(
-                    initialScale = 0.94f,
-                    animationSpec = androidx.compose.animation.core.tween(180)
-                ) + androidx.compose.animation.fadeIn()
-            ) {
-                Surface(
-                    modifier = Modifier.graphicsLayer {
-                    translationX = shift.x.coerceIn(-maxX, 0f)
-                    translationY = shift.y.coerceIn(-maxY, 0f)
-                }.size(panelWidth, panelHeight),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shadowElevation = 5.dp,
-            ) {
-                if (collapsed) {
-                    Row(handle.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.DragIndicator, null)
-                        Text(project.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        IconButton(onClick = { collapsed = false }) {
-                            Icon(Icons.Default.OpenInFull, if (isRu) "Развернуть чат" else "Restore chat")
-                        }
-                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, if (isRu) "Закрыть" else "Close") }
-                    }
-                } else Column(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            val panelHeight = maxHeight
+            Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
                 // Верхняя панель песочницы
                 Column(
                     modifier = Modifier
@@ -188,7 +149,7 @@ fun InteractiveSandboxDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
-                        modifier = handle.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -202,7 +163,7 @@ fun InteractiveSandboxDialog(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Science, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                                    Icon(ConstructorMark, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
                                 }
                             }
                             Column {
@@ -223,9 +184,6 @@ fun InteractiveSandboxDialog(
 
                         var showSimMenu by remember { mutableStateOf(false) }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { collapsed = true }) {
-                                Icon(Icons.Default.Remove, if (isRu) "Свернуть чат" else "Minimize chat")
-                            }
                             IconButton(onClick = { showIdentity = !showIdentity }) {
                                 Icon(Icons.Default.Tune, if (isRu) "Профиль тестировщика" else "Tester profile",
                                     tint = if (showIdentity) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
@@ -238,6 +196,20 @@ fun InteractiveSandboxDialog(
                                     )
                                 }
                                 DropdownMenu(expanded = showSimMenu, onDismissRequest = { showSimMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (isRu) "Повторить сообщение" else "Repeat message") },
+                                        enabled = lastInput.isNotBlank(),
+                                        onClick = { showSimMenu = false; inputText = lastInput; sendText() }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (isRu) "Начать сессию заново" else "Restart session") },
+                                        onClick = {
+                                            showSimMenu = false
+                                            inputText = ""
+                                            lastInput = ""
+                                            session = BotSandboxEngine.createInitialSession(project).switchBot(session.activeBotId)
+                                        }
+                                    )
                                     if (hasWebApp) DropdownMenuItem(
                                         text = { Text(if (showWebAppPreview) (if (isRu) "Скрыть WebApp" else "Hide WebApp") else "WebApp") },
                                         leadingIcon = { Icon(Icons.Default.Language, null) },
@@ -297,7 +269,7 @@ fun InteractiveSandboxDialog(
                                     onClick = {
                                         session = session.switchBot(botAcc.id)
                                     },
-                                    leadingIcon = { Icon(Icons.Default.SmartToy, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                                    leadingIcon = { Icon(ConstructorMark, contentDescription = null, modifier = Modifier.size(15.dp)) },
                                     label = {
                                         Text("${botAcc.name}$envHint ($msgCountForBot)", fontSize = 11.5.sp)
                                     },
@@ -802,9 +774,8 @@ fun InteractiveSandboxDialog(
                     }
                 }
             }
-                }
-            }
         }
+    }
 
     // Окно имитации оплаты Telegram Stars
     session.pendingInvoice?.let { inv ->

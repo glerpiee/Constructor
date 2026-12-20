@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.studio.assistant
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -166,7 +167,7 @@ private fun ModelMenu(ai: AssistantController, ru: Boolean, compact: Boolean, mo
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (ai.locked) Icon(Icons.Default.Lock, if (ru) "Нужен пароль" else "Password required", Modifier.size(16.dp))
-                else Icon(Icons.Default.SmartToy, null, Modifier.size(16.dp))
+                else Icon(ConstructorMark, null, Modifier.size(16.dp))
                 Text(
                     label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelLarge,

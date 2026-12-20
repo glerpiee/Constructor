@@ -5,7 +5,7 @@ Unicode true
 !include "WinVer.nsh"
 !define PROD "BotConstructor"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\BotConstructor"
-Name "BotConstructor 1.2 (${ARCH})"
+Name "BotConstructor (${ARCH})"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\BotConstructor"
 RequestExecutionLevel user
@@ -13,11 +13,11 @@ ManifestDPIAware true
 SetCompressor /FINAL zlib
 SetDatablockOptimize on
 SetOverwrite on
-BrandingText "BotConstructor 1.2"
-VIProductVersion 1.2.0.0
+BrandingText "BotConstructor"
+VIProductVersion 1.2.1.0
 VIAddVersionKey "ProductName" "BotConstructor"
-VIAddVersionKey "FileVersion" "1.2.0"
-VIAddVersionKey "ProductVersion" "1.2.0"
+VIAddVersionKey "FileVersion" "1.2.1"
+VIAddVersionKey "ProductVersion" "1.2.1"
 VIAddVersionKey "FileDescription" "BotConstructor Setup (${ARCH})"
 VIAddVersionKey "LegalCopyright" "BotConstructor Contributors"
 !define MUI_ICON "${STAGE}/app_icon.ico"
@@ -102,7 +102,7 @@ Section "BotConstructor"
   CreateShortCut "$DESKTOP\BotConstructor.lnk" "$INSTDIR\BotConstructor.exe"
   CreateShortCut "$SMPROGRAMS\BotConstructor.lnk" "$INSTDIR\BotConstructor.exe"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "BotConstructor"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "1.2.0"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "1.2.1"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\BotConstructor.exe"
   WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${REGKEY}" "Publisher" "BotConstructor"

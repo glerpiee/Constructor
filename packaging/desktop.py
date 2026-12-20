@@ -10,7 +10,7 @@ TEMP = BUILD / 'distributions'
 ASSETS = ROOT / 'desktopApp/src/main/resources'
 CACHE = Path(os.environ.get('CONSTRUCTOR_JAVA_CACHE', str(Path.home()/'.gradle/caches/botconstructor-universal')))
 OUT = Path(os.environ.get('CONSTRUCTOR_OUTPUT', str(ROOT/'build/release'))).resolve()
-VERSION = '1.2.0'
+VERSION = '1.2.1'
 BUNDLE = 'com.bot.telegram.constructor.desktop'
 ARCHS = dict(ARM64=['arm64'], x64=['x64'], Universal=['arm64','x64'])
 ARCH = {'arm64': 'arm64', 'x64': 'x86_64'}
@@ -166,7 +166,7 @@ def macos(names,apps_only):
         if name=='Universal':
             result=prefix.with_suffix('.dmg')
             (app.parent/'Applications').symlink_to('/Applications')
-            run('hdiutil','create','-ov','-format','UDZO','-fs','HFS+','-volname','BotConstructor 1.2','-srcfolder',app.parent,result)
+            run('hdiutil','create','-ov','-format','UDZO','-fs','HFS+','-volname','BotConstructor','-srcfolder',app.parent,result)
             run('hdiutil','verify',result,stdout=sp.DEVNULL)
             (app.parent/'Applications').unlink()
         result=prefix.with_suffix('.pkg')

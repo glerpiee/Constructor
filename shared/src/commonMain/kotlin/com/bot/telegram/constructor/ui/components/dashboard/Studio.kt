@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.components.dashboard
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -7,9 +8,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import com.bot.telegram.constructor.platform.currentMillis
+import com.bot.telegram.constructor.platform.newId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,33 +47,6 @@ fun StudioHeader(title: String, showLogo: Boolean = true, actions: @Composable R
             overflow = TextOverflow.Ellipsis,
         )
         actions()
-    }
-}
-
-@Composable
-fun DashboardHeader(
-    ru: Boolean,
-    create: () -> Unit,
-    importFile: () -> Unit,
-    terminal: () -> Unit,
-    guide: () -> Unit,
-) {
-    val ai = LocalOpenAssistant.current
-    StudioHeader(if (ru) "Боты" else "Bots", showLogo = false) {
-        StudioIconButton(
-            create,
-            Icons.Default.AddCircleOutline,
-            size = 42.dp,
-            variant = BotButtonVariant.Filled,
-            contentDescription = if (ru) "Создать бота" else "New bot",
-        )
-        BotActionMenu(if (ru) "Действия" else "Actions") { dismiss ->
-            BotActionMenuItem(if (ru) "Создать с ИИ" else "Build with AI", Icons.Default.ChatBubbleOutline) { dismiss(); ai(null, AssistantTask.PYTHON) }
-            BotActionMenuItem(if (ru) "Адаптировать с ИИ" else "Adapt with AI", Icons.Default.AccountTree) { dismiss(); ai(null, AssistantTask.IMPORT) }
-            BotActionMenuItem(if (ru) "Импорт проекта" else "Import project", Icons.Default.UploadFile) { dismiss(); importFile() }
-            BotActionMenuItem(if (ru) "Терминал" else "Terminal", Icons.Default.Terminal) { dismiss(); terminal() }
-            BotActionMenuItem(if (ru) "Руководство" else "Guide", Icons.AutoMirrored.Filled.MenuBook) { dismiss(); guide() }
-        }
     }
 }
 
@@ -154,7 +129,7 @@ fun EmptyBots(ru: Boolean, create: () -> Unit, importFile: () -> Unit) {
             modifier = Modifier.size(84.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.SmartToy, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(ConstructorMark, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
         Text(if (ru) "Пока нет ботов" else "No bots yet", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -182,6 +157,36 @@ fun StudioProjectRow(
     pause: (() -> Unit)? = null,
     resume: (() -> Unit)? = null,
 ) {
+    val edit = LocalProjectEdit.current
+    var duplicate by remember(project.id) { mutableStateOf(false) }
+    var name by remember(project.id) { mutableStateOf<String?>(null) }
+    if (edit != null && name != null) {
+        val value = name.orEmpty().trim()
+        AlertDialog(
+            onDismissRequest = { name = null },
+            title = { Text(if (duplicate) (if (ru) "Копия проекта" else "Duplicate project")
+                else (if (ru) "Переименовать" else "Rename")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(name.orEmpty(), { name = it.take(100) }, singleLine = true,
+                        label = { Text(if (ru) "Название" else "Name") })
+                    if (duplicate) Text(if (ru) "Поля токенов будут очищены. Проверьте ключи в исходных файлах перед запуском."
+                        else "Token fields will be cleared. Check credentials in source files before running.")
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    val now = currentMillis()
+                    edit(if (!duplicate) project.copy(name = value) else project.copy(
+                        id = newId(), name = value, createdAt = now, updatedAt = now,
+                        archived = false, starred = false, botToken = "",
+                        botAccounts = project.botAccounts?.map { it.copy(botToken = "") }))
+                    name = null
+                }, enabled = value.isNotBlank() && value != project.name) { Text(if (ru) "Сохранить" else "Save") }
+            },
+            dismissButton = { TextButton({ name = null }) { Text(if (ru) "Отмена" else "Cancel") } }
+        )
+    }
     val colors = MaterialTheme.colorScheme
     Surface(
         open,
@@ -200,7 +205,7 @@ fun StudioProjectRow(
                 contentAlignment = Alignment.Center,
             ) {
                 if (avatar == null) Icon(
-                    Icons.Outlined.SmartToy,
+                    ConstructorMark,
                     null,
                     tint = if (state.active) colors.onPrimaryContainer else colors.onSurfaceVariant,
                 )
@@ -218,6 +223,11 @@ fun StudioProjectRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                @OptIn(kotlin.time.ExperimentalTime::class)
+                val updated = remember(project.updatedAt) {
+                    kotlin.time.Instant.fromEpochMilliseconds(project.updatedAt).toString().substringBefore('T')
+                }
+                Text(updated + " UTC", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 if (project.description.isNotBlank()) Text(
                     project.description,
                     style = MaterialTheme.typography.bodySmall,
@@ -226,15 +236,30 @@ fun StudioProjectRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val runDesc = if (state.active) { if (ru) "Остановить" else "Pause" } else if (ru) "Запустить" else "Start"
+            val runDesc = if (state == StudioStatus.STARTING) state.title(ru) else if (state.active) { if (ru) "Остановить" else "Stop" } else if (ru) "Запустить" else "Start"
             BotRunButton(
+                starting = state == StudioStatus.STARTING,
                 running = state.active,
                 onClick = toggle,
                 enabled = state != StudioStatus.STARTING,
                 contentDescription = runDesc,
-                size = 48.dp,
+                size = 56.dp,
             )
             BotActionMenu(if (ru) "Меню бота" else "Bot menu") { dismiss ->
+                if (edit != null) {
+                    BotActionMenuItem(if (ru) "Переименовать" else "Rename", Icons.Default.Edit) {
+                        dismiss(); duplicate = false; name = project.name
+                    }
+                    BotActionMenuItem(if (ru) "Дублировать" else "Duplicate", Icons.Default.ContentCopy) {
+                        dismiss(); duplicate = true; name = project.name.take(90) + (if (ru) " (копия)" else " (copy)")
+                    }
+                    BotActionMenuItem(if (project.starred) (if (ru) "Убрать из избранного" else "Unstar") else (if (ru) "В избранное" else "Star"), Icons.Default.Star) {
+                        dismiss(); edit(project.copy(starred = !project.starred))
+                    }
+                    if (!state.active) BotActionMenuItem(if (project.archived) (if (ru) "Вернуть из архива" else "Restore") else (if (ru) "В архив" else "Archive"), Icons.Default.Archive) {
+                        dismiss(); edit(project.copy(archived = !project.archived))
+                    }
+                }
                 BotActionMenuItem(if (ru) "Редактор" else "Editor", Icons.Default.Edit) { dismiss(); open() }
                 if (state == StudioStatus.RUNNING && pause != null) BotActionMenuItem(if (ru) "Пауза" else "Pause", Icons.Default.Pause) { dismiss(); pause() }
                 if (state == StudioStatus.PAUSED && resume != null) BotActionMenuItem(if (ru) "Продолжить" else "Resume", Icons.Default.PlayArrow) { dismiss(); resume() }

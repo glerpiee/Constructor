@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.components.dashboard
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +48,9 @@ fun StudioSettings(
     keepAliveInTray: Boolean? = null,
     onKeepAliveInTrayChange: ((Boolean) -> Unit)? = null,
 ) {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    var updates by remember { mutableStateOf(false) }
+    if (updates) ReleaseHistory(ru, appVersion) { updates = false }
     fun label(russian: String, english: String) = if (ru) russian else english
     @Composable
     fun Footer(modifier: Modifier = Modifier) {
@@ -102,9 +106,10 @@ fun StudioSettings(
     @Composable
     fun IntegrationsContent() {
         SettingsGroup(label("Инструменты и среда", "Tools & Runtime")) {
-            Preference(Icons.Default.SmartToy, label("Модели и агенты", "Models and agents"), models)
+            Preference(ConstructorMark, label("Модели и агенты", "Models and agents"), models)
             Preference(Icons.Default.Extension, label("Плагины", "Plugins"), plugins)
             Preference(Icons.Default.Terminal, label("Терминал", "Terminal"), terminal)
+            Preference(Icons.Default.Settings, label("Обновление ПО", "Software update"), { updates = true })
             if (keepAliveInTray != null && onKeepAliveInTrayChange != null) {
                 Preference(
                     Icons.Default.NotificationsActive,
@@ -130,13 +135,16 @@ fun StudioSettings(
             Preference(Icons.Default.Restore, label("Восстановить из копии", "Restore workspace"), restore)
         }
         SettingsGroup(label("Сообщество", "Community")) {
-            Preference(Icons.Default.Forum, label("Канал в Telegram", "Telegram channel"), community)
+            Preference(CommunityIcons.Telegram, label("Канал в Telegram", "Telegram channel"), community)
+            Preference(CommunityIcons.GitHub, label("Constructor на GitHub", "Constructor on GitHub"), {
+                links.openUri("https://github.com/glerpiee/Constructor")
+            })
         }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         val wideDesktop = maxWidth >= 920.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val containerWidth = if (wideDesktop) 1080.dp else 720.dp
+        val containerWidth = if (wideDesktop) 960.dp else 600.dp
         Column(Modifier.widthIn(max = containerWidth).fillMaxSize()) {
             Box(Modifier.padding(horizontal = if (wideDesktop) 24.dp else 16.dp, vertical = 8.dp)) {
                 StudioHeader(label("Настройки", "Settings"))

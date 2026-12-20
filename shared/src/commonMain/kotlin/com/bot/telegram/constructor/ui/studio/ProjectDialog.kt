@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.studio
 
+import com.bot.telegram.constructor.ui.components.motion.Operations
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -18,8 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.bot.telegram.constructor.importer.*
 import com.bot.telegram.constructor.model.*
 import com.bot.telegram.constructor.ui.components.controls.BotSegmentedControl
@@ -52,6 +51,7 @@ fun ProjectDialog(
     onAssistant: (BotLanguage, String) -> Unit,
     modifier: Modifier = Modifier,
     dropped: ProjectEntry? = null,
+    back: @Composable (() -> Unit) -> Unit = {},
 ) {
     fun l(r: String, en: String) = if (ru) r else en
     var importing by rememberSaveable { mutableStateOf(startImport) }
@@ -65,19 +65,28 @@ fun ProjectDialog(
     var saving by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    var operation by remember { mutableStateOf<Job?>(null) }
     val enabled = !saving && !loading
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
-    val reduced = LocalReduceMotion.current
+
     val cs = MaterialTheme.colorScheme
     fun request(block: suspend () -> BotProject) {
-        if (!enabled) return
+        if (loading || saving) return
         loading = true
         failure = null
         selected = null
-        scope.launch {
+        operation = scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { block() }
+                val result = Operations.track(l("Импорт", "Import"), true) {
+                    withContext(Dispatchers.IO) {
+                        val parsed = block()
+                        ensureActive()
+                        val report = ProjectSecurityValidator.validateProjectFiles(parsed.customFiles)
+                        require(report.isAllowed) { report.errorMessage.orEmpty() }
+                        parsed.onCanvas(1f)
+                    }
+                }
                 selected = result
                 title = result.name.take(100)
                 paste = false
@@ -96,12 +105,19 @@ fun ProjectDialog(
         }
     }
     fun submit() {
-        if (!enabled) return
+        if (loading || saving) return
         val imported = importing
         val name = title.trim()
         val source = code
         val preview = selected
         val typed = paste
+        if (imported && typed) {
+            request {
+                val lang = BotImporter.detectLanguage(source, "")
+                BotImporter.importFiles(mapOf(lang.defaultFileName to source), name.ifBlank { "Bot" })
+            }
+            return
+        }
         saving = true
         failure = null
         scope.launch {
@@ -109,30 +125,21 @@ fun ProjectDialog(
                 val result = withContext(Dispatchers.Default) {
                     val project = when {
                         !imported -> newBot(name, token.trim(), language, framework, ru)
-                        typed -> {
-                            val lang = BotImporter.detectLanguage(source, "")
-                            BotImporter.importFiles(mapOf(lang.defaultFileName to source), name.ifBlank { "Bot" })
-                        }
                         else -> requireNotNull(preview).copy(name = name.ifBlank { preview.name })
                     }
                     val validation = ProjectSecurityValidator.validateProjectFiles(project.customFiles)
                     require(validation.isAllowed) { validation.errorMessage.orEmpty() }
                     project
                 }
-                save(result)
+                Operations.track(l("Сохранение проекта", "Save project")) { save(result) }
             } catch (cancel: CancellationException) { throw cancel }
             catch (error: Exception) { failure = error.message ?: l("Не удалось сохранить проект", "Could not save the project") }
             finally { saving = false }
         }
     }
-    Dialog(onDismissRequest = { if (!saving) dismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = modifier.imePadding().padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().wrapContentHeight()
-                .then(if (reduced) Modifier else Modifier.animateContentSize()).testTag("project-dialog"),
-            shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh,
-            border = BorderStroke(1.dp, cs.outlineVariant),
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    com.bot.telegram.constructor.ui.components.motion.ContainerTransform(dismiss, !saving, modifier, back) { close ->
+        Box(Modifier.fillMaxSize().testTag("project-dialog")) {
+            Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(if (importing) l("Импорт проекта", "Import project") else l("Создать проект", "Create project"),
                     style = MaterialTheme.typography.headlineSmall)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -163,10 +170,22 @@ fun ProjectDialog(
                                 colors = ListItemDefaults.colors(containerColor = cs.surfaceContainerHighest),
                             )
                         }
+                        selected?.takeIf { !paste }?.let { preview ->
+                            val unknown = preview.blocks.count { it.actionKind == BlockActionKind.CUSTOM_CODE }
+                            Text(l("Блоков: ", "Blocks: ") + preview.blocks.size + "  ·  Custom Code: " + unknown,
+                                style = MaterialTheme.typography.titleSmall)
+                            preview.blocks.take(5).forEach { node ->
+                                Text("• " + node.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (preview.hasCustomCode) Text(l(
+                                "Схема показывает распознанные обработчики. При запуске используется исходный код. Проверьте его перед запуском.",
+                                "The diagram shows recognized handlers. The original source runs. Review it before starting."),
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
                         TextButton({ paste = !paste; failure = null }, enabled = enabled) {
                             Text(if (paste) l("Вернуться к файлам", "Back to files") else l("Вставить код", "Paste source code"))
                         }
-                        if (paste) OutlinedTextField(code, { code = it.take(1_000_000) }, Modifier.fillMaxWidth(), enabled,
+                        if (paste) OutlinedTextField(code, { code = it.take(1_000_000) }, Modifier.fillMaxWidth().testTag("paste-source"), enabled,
                             label = { Text("Python / C++") }, minLines = 3, maxLines = 7)
                     }
                     if (!importing || selected != null || paste) {
@@ -194,7 +213,7 @@ fun ProjectDialog(
                             Text(l("Создать по описанию", "Create from a prompt"))
                         }
                     }
-                    if (!enabled) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (!enabled) com.bot.telegram.constructor.ui.components.motion.Working(if (saving) l("Сохранение проекта", "Saving project") else l("Анализ файлов", "Analyzing files"))
                     failure?.let { message ->
                         Card(colors = CardDefaults.cardColors(containerColor = cs.errorContainer, contentColor = cs.onErrorContainer)) {
                             Text(message, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
@@ -202,13 +221,13 @@ fun ProjectDialog(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically) {
-                    TextButton(dismiss, enabled = !saving) { Text(l("Отмена", "Cancel")) }
+                    TextButton({ operation?.cancel(); close() }, enabled = !saving) { Text(l("Отмена", "Cancel")) }
                     Button(::submit, enabled = enabled && when {
                         !importing -> title.isNotBlank()
                         paste -> code.isNotBlank()
                         else -> selected != null
                     }, modifier = Modifier.testTag("confirm-project")) {
-                        Text(if (importing) l("Импортировать", "Import") else l("Создать", "Create"))
+                        Text(if (importing && paste) l("Анализ", "Analyze") else if (importing) l("Импортировать", "Import") else l("Создать", "Create"))
                     }
                 }
             }

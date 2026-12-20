@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.desktop
 
+import com.bot.telegram.constructor.ui.components.motion.Operations
 import com.bot.telegram.constructor.ui.studio.assistant.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
@@ -70,6 +71,8 @@ private enum class DesktopScreenState(val depth: Int) {
 }
 
 fun main(args: Array<String>) {
+    // AWT uses the alpha channel as a macOS menu bar template, adapting to light and dark.
+    if (DesktopPlatform.isMac) System.setProperty("apple.awt.enableTemplateImages", "true")
     val preloadRepo = DesktopRepository()
     if (DesktopPlatform.isMac) {
         System.setProperty("apple.awt.application.appearance", "system")
@@ -147,7 +150,7 @@ fun main(args: Array<String>) {
             }
         },
         visible = isWindowVisible,
-        title = if (hasActiveBots) "Constructor 1.2 • $activeRunningCount" else "Constructor 1.2",
+        title = if (hasActiveBots) "Constructor • $activeRunningCount" else "Constructor",
         icon = painterResource("app_icon.png"),
         state = windowState
     ) {
@@ -197,8 +200,10 @@ fun main(args: Array<String>) {
 
     if (traySupported && (keepAliveInTray || hasActiveBots || !isWindowVisible)) {
         Tray(
-            icon = painterResource("app_icon.png"),
-            tooltip = if (isRuState) "Constructor 1.2 • Активно ботов: $activeRunningCount" else "Constructor 1.2 • Active bots: $activeRunningCount",
+            icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(
+                com.bot.telegram.constructor.ui.components.ConstructorMark
+            ),
+            tooltip = if (isRuState) "Constructor • Активно ботов: $activeRunningCount" else "Constructor • Active bots: $activeRunningCount",
             onAction = { isWindowVisible = true },
             menu = {
                 Item(
@@ -332,34 +337,39 @@ private fun ConstructorDesktopRoot(
             if (isRu) "Полный бэкап Constructor" else "Full Constructor Backup",
             "constructor-backup.botplugin-backup.json"
         )?.let { dest ->
-            runCatching {
-                val json = BotPluginPackager.exportWorkspaceBackupJson(projects, plugins, appearanceState)
-                dest.writeText(json, Charsets.UTF_8)
-                showMessage(if (isRu) "Бэкап сохранён: ${dest.name}" else "Backup saved: ${dest.name}")
-            }.onFailure {
-                showMessage("Error: ${it.localizedMessage}")
+            scope.launch {
+                try {
+                    Operations.track(if (isRu) "Резервная копия" else "Backup") {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val json = BotPluginPackager.exportWorkspaceBackupJson(projects, plugins, appearanceState)
+                            dest.writeText(json, Charsets.UTF_8)
+                        }
+                    }
+                    showMessage(if (isRu) "Бэкап сохранён" else "Backup saved")
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { showMessage(e.localizedMessage ?: "Backup failed") }
             }
         }
     }
 
     fun restoreWorkspace() {
         DesktopUtils.pickFile(if (isRu) "Выберите файл бэкапа (.json)" else "Choose backup file")?.let { file ->
-            runCatching {
-                val pkg = BotPluginPackager.parseWorkspaceBackupJson(file.readText(Charsets.UTF_8)).getOrThrow()
-                scope.launch {
-                    pkg.projects.forEach { repository.saveProject(it) }
+            scope.launch {
+                runCatching {
+                    val pkg = BotPluginPackager.parseWorkspaceBackupJson(file.readText(Charsets.UTF_8)).getOrThrow()
+                    repository.mergeProjects(pkg.projects)
+                    if (pkg.plugins.isNotEmpty()) {
+                        plugins = com.bot.telegram.constructor.plugins.BotPluginEngine.ensureSystemPlugins(pkg.plugins)
+                        repository.savePlugins(plugins)
+                    }
+                    pkg.appearance?.let { updateAppearance(it) }
+                    showMessage(
+                        if (isRu) "Восстановлено: ${pkg.projects.size} ботов и ${pkg.plugins.size} плагинов"
+                        else "Restored ${pkg.projects.size} bots & ${pkg.plugins.size} plugins"
+                    )
+                }.onFailure {
+                    showMessage("${if (isRu) "Ошибка восстановления" else "Restore error"}: ${it.localizedMessage}")
                 }
-                if (pkg.plugins.isNotEmpty()) {
-                    plugins = com.bot.telegram.constructor.plugins.BotPluginEngine.ensureSystemPlugins(pkg.plugins)
-                    repository.savePlugins(plugins)
-                }
-                pkg.appearance?.let { updateAppearance(it) }
-                showMessage(
-                    if (isRu) "Восстановлено: ${pkg.projects.size} ботов и ${pkg.plugins.size} плагинов"
-                    else "Restored ${pkg.projects.size} bots & ${pkg.plugins.size} plugins"
-                )
-            }.onFailure {
-                showMessage("${if (isRu) "Ошибка восстановления" else "Restore error"}: ${it.localizedMessage}")
             }
         }
     }
@@ -591,9 +601,12 @@ private fun ConstructorDesktopRoot(
                                         onUpdateAppearance = ::updateAppearance,
                                         onPickBackgroundPhoto = {
                                             DesktopUtils.pickFile(if (isRu) "Выберите фон (PNG / JPG)" else "Pick wallpaper")?.let { f ->
+                                                colorPreset = "dynamic"
+                                                repository.saveColorPreset("dynamic")
                                                 updateAppearance(
                                                     appearanceState.copy(
                                                         backgroundMode = com.bot.telegram.constructor.ui.theme.AppBackgroundMode.CUSTOM_PHOTO,
+                                                        dynamicFromBackground = true,
                                                         customPhotoPath = f.absolutePath
                                                     )
                                                 )
@@ -607,6 +620,7 @@ private fun ConstructorDesktopRoot(
                                     DesktopScreenState.PUZZLE_BUILDER -> SmartBuilderWorkspace(
                                         assistantVisible = assistant.editorPanel,
                                         onAssistant = { build -> assistant.openEditor(selectedProject, if (build) AssistantTask.BUILD else AssistantTask.EDIT) },
+                                        starting = runningBots[selectedProject.id]?.status == BotRunStatus.STARTING,
                                         running = runningBots[selectedProject.id]?.status in setOf(BotRunStatus.RUNNING, BotRunStatus.STARTING, BotRunStatus.PAUSED),
                                         terminal = { close -> DesktopTerminalScreen(isRu = isRu, onBack = close, projects = projects) },
                                         systemBack = { action ->
@@ -798,6 +812,9 @@ private fun DesktopBotsDashboard(
     onToast: (String) -> Unit
 ) {
     StudioDashboard(
+        startingIds = runningBots.filterValues { StudioStatus.from(it.status) == StudioStatus.STARTING }.keys,
+        activeIds = runningBots.filterValues { StudioStatus.from(it.status).active }.keys,
+        saveProject = { repository.saveProject(it) },
         ru = isRu, projects = projects,
         open = onSelectProject, toggle = onToggleRun, logs = onOpenLogs,
         create = onCreateClick, importFile = onImportClick,

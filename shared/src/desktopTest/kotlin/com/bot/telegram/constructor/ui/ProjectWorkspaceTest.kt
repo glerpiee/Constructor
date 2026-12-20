@@ -131,19 +131,28 @@ class ProjectWorkspaceTest {
     }
 
     @Test fun timeoutAndExplicitRetryCreateOnePair() = runBlocking {
+        val firstRequest = CompletableDeferred<Unit>()
+        val failFirst = CompletableDeferred<Unit>()
         val calls = java.util.concurrent.atomic.AtomicInteger()
         val inputs = java.util.concurrent.CopyOnWriteArrayList<ModelInput>()
         val ai = AssistantController(this, InMemoryStore, true) { _, _, input ->
             inputs += input
             val call = calls.incrementAndGet()
-            if (call == 1) throw ModelTimeout(Exception())
+            if (call == 1) {
+                firstRequest.complete(Unit)
+                failFirst.await()
+                throw ModelTimeout(Exception())
+            }
             "OK"
         }
         ai.load()
         ai.saveProfile(ModelProfile(model = "offline"), "", "", false)
         ai.draft = "Test"
         ai.send(null, false)
+        // The second tap must happen during the request, before the timeout restores the draft.
+        withTimeout(5000) { firstRequest.await() }
         ai.send(null, false)
+        failFirst.complete(Unit)
         suspend fun idle() = withTimeout(5000) { while (ai.sending) yield() }
         idle()
         assertEquals(1, calls.get())

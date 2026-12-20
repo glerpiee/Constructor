@@ -1,6 +1,8 @@
 package com.bot.telegram.constructor.validator
 
 import com.bot.telegram.constructor.generator.CodeGenerator
+import com.bot.telegram.constructor.model.flowProblems
+import com.bot.telegram.constructor.model.PuzzleNodeStatus
 import com.bot.telegram.constructor.model.BotBlock
 import com.bot.telegram.constructor.model.BotLanguage
 import com.bot.telegram.constructor.model.BotProject
@@ -150,7 +152,14 @@ object ProjectValidator {
         }
 
         // 2. Проверка наличия стартового пазла (/start)
-        val hasStartBlock = project.blocks.any {
+        val active = project.blocks.filter { it.statusOverride != PuzzleNodeStatus.DISABLED }
+        val primaryId = project.resolvedBotAccounts().firstOrNull()?.id
+        if (!project.hasCustomCode) active.groupBy { it.targetBotId ?: primaryId }.values.forEach { nodes ->
+            nodes.flowProblems(isRu).forEach { (id, message) ->
+                issues.add(DiagnosticIssue("flow_$id", nodes.first { it.id == id }.title, message, DiagnosticSeverity.ERROR, id))
+            }
+        }
+        val hasStartBlock = active.any {
             it.triggerType == TriggerType.COMMAND && it.command.trim().trimStart('/') == "start"
         }
         if (!hasStartBlock) {
@@ -173,7 +182,7 @@ object ProjectValidator {
         val commandSet = mutableSetOf<String>()
         val callbackSet = mutableSetOf<String>()
 
-        project.blocks.forEach { block ->
+        active.forEach { block ->
             // Проверка команды
             if (block.triggerType == TriggerType.COMMAND) {
                 val cleanCmd = block.command.trim().trimStart('/')
@@ -294,7 +303,13 @@ object ProjectValidator {
         }
 
         // 4. Проверка сгенерированного исходного кода
-        val allFiles = CodeGenerator.getAllProjectFiles(project)
+        val allFiles = try {
+            CodeGenerator.getAllProjectFiles(project)
+        } catch (failure: IllegalArgumentException) {
+            issues.add(DiagnosticIssue("generation", if (isRu) "Ошибка генерации" else "Generation failed",
+                failure.message.orEmpty(), DiagnosticSeverity.ERROR))
+            emptyMap()
+        }
         allFiles.forEach { (fileName, code) ->
             if (fileName.endsWith(".py")) {
                 val openParen = code.count { it == '(' }
