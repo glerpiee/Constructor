@@ -5,6 +5,10 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.bot.telegram.constructor.ui.components.BotLogo
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.bot.telegram.constructor.ui.components.motion.*
@@ -55,21 +59,37 @@ internal fun ReleaseHistory(ru: Boolean, version: String, dismiss: () -> Unit) {
         catch (_: Exception) { history = null }
         finally { busy = false }
     }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(l("Обновления", "Updates")) },
-        text = {
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    Text("Constructor · " + version)
-                    val latest = history?.firstOrNull()
-                    when {
-                        busy -> Working(l("Проверка GitHub", "Checking GitHub"))
-                        history == null -> Text(l("Не удалось проверить обновления", "Update check failed"))
-                        latest == null -> Text(l("Стабильных выпусков нет", "No stable releases"))
-                        versionParts(latest.tag) == versionParts(version) -> Text(l("Установлена новейшая версия", "Up to date"))
-                        else -> Text(l("Последний стабильный выпуск ", "Latest stable release ") + latest.tag)
+    var showNotes by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.padding(16.dp).widthIn(max = 480.dp).heightIn(max = 600.dp).fillMaxSize(),
+            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(l("Обновление ПО", "Software update"), style = MaterialTheme.typography.headlineSmall)
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BotLogo(Modifier.size(64.dp))
+                            Text("Constructor · " + version, style = MaterialTheme.typography.titleMedium)
+                            val latest = history?.firstOrNull()
+                            when {
+                                busy -> Working(l("Проверка GitHub", "Checking GitHub"))
+                                history == null -> Text(l("Проверка не удалась. Проверьте соединение.", "Check failed. Check your connection."))
+                                latest == null -> Text(l("Стабильных выпусков нет", "No stable releases"))
+                                versionParts(latest.tag) == versionParts(version) -> Text(l("Установлена новейшая версия", "Up to date"))
+                                else -> Text(l("Последний стабильный выпуск ", "Latest stable release ") + latest.tag)
+                            }
+                            if (!busy && latest != null) {
+                                OutlinedButton({ links.openUri("https://github.com/glerpiee/Constructor/releases/tag/" + latest.tag) }) {
+                                    Text(l("Файлы выпуска на GitHub", "Release files on GitHub"))
+                                }
+                                TextButton({ showNotes = !showNotes }) {
+                                    Text(if (showNotes) l("Скрыть историю", "Hide history") else l("История изменений", "Release history"))
+                                }
+                            }
+                        }
                     }
-                }
-                items(history.orEmpty(), key = { it.tag }) { release ->
+                    if (showNotes) items(history.orEmpty(), key = { it.tag }) { release ->
                     Card({ expanded = if (expanded == release.tag) null else release.tag }, Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text(release.tag + " · " + release.date, style = MaterialTheme.typography.titleSmall)
@@ -82,8 +102,12 @@ internal fun ReleaseHistory(ru: Boolean, version: String, dismiss: () -> Unit) {
                         }
                     }
                 }
+                }
+                Button({ busy = true; attempt++ }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(l("Проверить обновления", "Check for updates"))
+                }
+                TextButton(dismiss, Modifier.align(Alignment.CenterHorizontally)) { Text(l("Закрыть", "Close")) }
             }
-        },
-        confirmButton = { TextButton({ attempt++ }, enabled = !busy) { Text(l("Проверить", "Check")) } },
-        dismissButton = { TextButton(dismiss) { Text(l("Закрыть", "Close")) } })
+        }
+    }
 }

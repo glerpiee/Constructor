@@ -178,7 +178,7 @@ fun SmartBuilderWorkspace(
         val bounds = canvasBoundsInRoot ?: return
         val z = cameraCtrl.zoom.coerceIn(0.65f, 1.3f)
         cameraCtrl.setCamera(
-            bounds.width / 2 - (node.posX + 134f * canvasDensity) * z,
+            bounds.width / 2 - (node.posX + 120f * canvasDensity) * z,
             bounds.height / 2 - (node.posY + 78f * canvasDensity) * z,
             z,
         )
@@ -969,7 +969,7 @@ fun SmartBuilderWorkspace(
                                 TextButton(close) { Text(if (isRu) "Закрыть" else "Close") }
                                 palette(Modifier.fillMaxWidth().weight(1f))
                             }
-                        } else if (selectedBlock != null && selectedBlock.id == inspectingId && !isDraggingOnCanvas) {
+                        } else if (selectedBlock != null && selectedBlock.id == inspectingId) {
                             EditorPanelSheet(onDismiss = closeInspector) { inspector(selectedBlock) }
                         }
                     } else {

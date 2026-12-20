@@ -257,7 +257,7 @@ fun PuzzleFlowCanvas(
     val openPort by rememberUpdatedState(onPortMenu)
     val positionedBlocks = remember(blocks, density.density) { layoutGraph(blocks, density.density) }
     val stepNumbers = remember(positionedBlocks) { computeScenarioStepNumbers(positionedBlocks) }
-    val cardWidthPx = with(density) { 268.dp.toPx() }
+    val cardWidthPx = with(density) { 240.dp.toPx() }
     val cardHeightPx = with(density) { 156.dp.toPx() }
     val byId = remember(positionedBlocks) { positionedBlocks.associateBy { it.id } }
     val gridStep = with(density) { 26.dp.toPx() }
@@ -266,6 +266,9 @@ fun PuzzleFlowCanvas(
     val ctxCtrl = remember { ContextMenuController() }
     var wireDrag by remember { mutableStateOf<ActiveWireDrag?>(null) }
     var draggingBlockId by remember { mutableStateOf<String?>(null) }
+    // Keep the drop visible between pointer-up and the parent publishing the new graph.
+    val pendingDrop = remember(positionedBlocks) { mutableStateOf<Map<String, Offset>>(emptyMap()) }
+    val currentDrop by rememberUpdatedState(pendingDrop)
     var dragDelta by remember { mutableStateOf(Offset.Zero) }
     val zoomPercent by remember(cameraCtrl) { derivedStateOf { (cameraCtrl.zoom * 100).roundToInt() } }
     var dragOriginPositions by remember { mutableStateOf<Map<String, Offset>>(emptyMap()) }
@@ -312,8 +315,8 @@ fun PuzzleFlowCanvas(
     fun blockPos(b: BotBlock): Offset {
         val baseX = if (b.posX.isNaN()) 80f else b.posX
         val baseY = if (b.posY.isNaN()) 80f else b.posY
-        val drag = if (b.id in dragOriginPositions) dragDelta else Offset.Zero
-        return Offset(baseX + drag.x, baseY + drag.y)
+        dragOriginPositions[b.id]?.let { return it + dragDelta }
+        return pendingDrop.value[b.id] ?: Offset(baseX, baseY)
     }
 
     fun inPortPos(b: BotBlock): Offset {
@@ -729,7 +732,7 @@ fun PuzzleFlowCanvas(
                             alpha = if (nodeStatus == PuzzleNodeStatus.DISABLED) 0.6f else 1f
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
                         }
-                        .width(268.dp)
+                        .width(240.dp)
                 ) {
                     Surface(
                         shape = when {
@@ -740,7 +743,7 @@ fun PuzzleFlowCanvas(
                         },
                         color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(if (isSelected || isActiveSim || hasFocus) 2.dp else 1.dp, borderColor),
-                        shadowElevation = if (isDraggingThis) 3.dp else 0.dp,
+                        shadowElevation = if (isSelected) 2.dp else 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(156.dp)
@@ -792,7 +795,7 @@ fun PuzzleFlowCanvas(
                                         onDraggingStateChangeState(true)
                                         val moveIds = if (block.id in selectedState && selectedState.size > 1) selectedState else setOf(block.id)
                                         dragOriginPositions = blocksState.filter { it.id in moveIds }.associate {
-                                            it.id to Offset(if (it.posX.isNaN()) 80f else it.posX, if (it.posY.isNaN()) 80f else it.posY)
+                                            it.id to (currentDrop.value[it.id] ?: Offset(it.posX, it.posY))
                                         }
                                         dragDelta = Offset.Zero
                                         if (block.id !in selectedState) {
@@ -802,13 +805,10 @@ fun PuzzleFlowCanvas(
                                     onDragEnd = {
                                         val offset = dragDelta
                                         val snap = snapCardCandidate
+                                        val released = currentDrop.value + dragOriginPositions.mapValues { it.value + offset }
+                                        currentDrop.value = released
                                         val updatedList = blocksState.map { item ->
-                                            val off = offset.takeIf { item.id in dragOriginPositions }
-                                            val moved = if (off != null) {
-                                                val cx = if (item.posX.isNaN()) 80f else item.posX
-                                                val cy = if (item.posY.isNaN()) 80f else item.posY
-                                                item.copy(posX = cx + off.x, posY = cy + off.y)
-                                            } else item
+                                            val moved = released[item.id]?.let { item.copy(posX = it.x, posY = it.y) } ?: item
                                             if (snap != null && moved.id == snap.first) {
                                                 moved.copy(yesTargetId = snap.second)
                                             } else moved
@@ -959,7 +959,7 @@ fun PuzzleFlowCanvas(
                         border = BorderStroke(1.5.dp, yesWireColor),
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .offset(x = if (hasNoPort) 67.dp else 110.dp, y = 24.dp)
+                            .offset(x = if (hasNoPort) 58.dp else 96.dp, y = 24.dp)
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .onGloballyPositioned { yesBounds = it.boundsInRoot() }
                             .pointerInput(block.id, block.yesTargetId, block.nextBlockId) {
@@ -1007,7 +1007,7 @@ fun PuzzleFlowCanvas(
                         border = BorderStroke(1.5.dp, noWireColor),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .offset(x = (-51).dp, y = 24.dp)
+                                .offset(x = (-43).dp, y = 24.dp)
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .onGloballyPositioned { noBounds = it.boundsInRoot() }
                             .pointerInput(block.id, block.noTargetId) {

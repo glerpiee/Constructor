@@ -142,6 +142,21 @@ class ExpressiveTest {
         capture("editor")
     }
 
+    @Test fun fullSimulator() = runDesktopComposeUiTest(540, 960) {
+        val project = BotProject.createDefault("Поддержка")
+        setContent {
+            BotConstructorTheme(darkTheme = true) {
+                InteractiveSandboxDialog(project, true, {}, null, onDismiss = {})
+            }
+        }
+        waitForIdle()
+        val bounds = onNodeWithTag("simulator-screen").fetchSemanticsNode().boundsInRoot
+        assertEquals(540f, bounds.width)
+        assertEquals(960f, bounds.height)
+        onNodeWithContentDescription("Свернуть чат").assertDoesNotExist()
+        capture("simulator")
+    }
+
     @Test fun loading() = runDesktopComposeUiTest(390, 180) {
         setContent {
             BotConstructorTheme(darkTheme = false) {
