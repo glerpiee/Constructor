@@ -54,6 +54,7 @@ fun StudioDashboard(
     avatar: @Composable (BotProject) -> ImageBitmap?,
     activeIds: Set<String> = emptySet(),
     saveProject: (suspend (BotProject) -> Unit)? = null,
+    back: @Composable (() -> Unit) -> Unit = {},
     projectCard: @Composable (BotProject) -> Unit,
 ) {
     fun l(ruText: String, en: String) = if (ru) ruText else en
@@ -210,7 +211,7 @@ fun StudioDashboard(
             }
         }
     }
-    if (tasks) ContainerTransform({ tasks = false }) { close ->
+    if (tasks) ContainerTransform({ tasks = false }, back = back) { close ->
         Column(Modifier.fillMaxSize().padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(l("Операции","Operations"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)

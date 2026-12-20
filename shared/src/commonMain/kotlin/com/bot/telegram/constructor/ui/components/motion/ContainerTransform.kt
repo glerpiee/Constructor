@@ -74,7 +74,8 @@ fun ContainerTransform(
         if (closing) latest()
     }
     back(close)
-    BoxWithConstraints(modifier.fillMaxSize().testTag("transform-host")
+    var host by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { host = it.positionInRoot() }.testTag("transform-host")
         .onPreviewKeyEvent {
             if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) { close(); true } else false
         }.semantics { isTraversalGroup = true }) {
@@ -85,14 +86,14 @@ fun ContainerTransform(
         val targetWidth = with(density) { minOf(w, BotSize.dialogMaxWidth.toPx()) }
         val targetHeight = with(density) { if (compact) h else minOf(h, 620.dp.toPx()) }
         val end = Rect((w-targetWidth)/2, (h-targetHeight)/2, (w+targetWidth)/2, (h+targetHeight)/2)
-        val start = origin.bounds.takeUnless { it.isEmpty } ?: Rect(w/2-24, h/2-24, w/2+24, h/2+24)
+        val start = origin.bounds.takeUnless { it.isEmpty }?.translate(-host) ?: Rect(w/2-24, h/2-24, w/2+24, h/2+24)
         val p = progress.value
         val frame = transformBounds(start,end,p)
         val radius = with(density) { (minOf(start.width,start.height)/2).toDp().coerceAtMost(32.dp) }
         val corner = radius * (1f-p) + (if (compact) 0.dp else 32.dp) * p
         Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .38f*p))
             .clickable(remember { MutableInteractionSource() }, null) { close() })
-        Surface(Modifier.offset { IntOffset(frame.left.roundToInt(), frame.top.roundToInt()) }
+        Surface(Modifier.absoluteOffset { IntOffset(frame.left.roundToInt(), frame.top.roundToInt()) }
             .requiredSize(with(density){frame.width.toDp()},with(density){frame.height.toDp()})
             .testTag("transform-surface"),
             shape = RoundedCornerShape(corner),

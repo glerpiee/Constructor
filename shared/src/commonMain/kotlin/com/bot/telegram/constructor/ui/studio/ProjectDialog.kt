@@ -69,7 +69,7 @@ fun ProjectDialog(
     val enabled = !saving && !loading
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
-    
+
     val cs = MaterialTheme.colorScheme
     fun request(block: suspend () -> BotProject) {
         if (loading || saving) return
@@ -80,11 +80,11 @@ fun ProjectDialog(
             try {
                 val result = Operations.track(l("Импорт", "Import"), true) {
                     withContext(Dispatchers.IO) {
-                    val parsed = block()
-                    ensureActive()
-                    val report = ProjectSecurityValidator.validateProjectFiles(parsed.customFiles)
-                    require(report.isAllowed) { report.errorMessage.orEmpty() }
-                    parsed.onCanvas(1f)
+                        val parsed = block()
+                        ensureActive()
+                        val report = ProjectSecurityValidator.validateProjectFiles(parsed.customFiles)
+                        require(report.isAllowed) { report.errorMessage.orEmpty() }
+                        parsed.onCanvas(1f)
                     }
                 }
                 selected = result

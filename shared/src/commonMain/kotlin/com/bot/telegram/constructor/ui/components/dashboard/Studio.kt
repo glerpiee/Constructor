@@ -9,7 +9,9 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import com.bot.telegram.constructor.platform.currentMillis
+import com.bot.telegram.constructor.platform.newId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -156,6 +158,35 @@ fun StudioProjectRow(
     resume: (() -> Unit)? = null,
 ) {
     val edit = LocalProjectEdit.current
+    var duplicate by remember(project.id) { mutableStateOf(false) }
+    var name by remember(project.id) { mutableStateOf<String?>(null) }
+    if (edit != null && name != null) {
+        val value = name.orEmpty().trim()
+        AlertDialog(
+            onDismissRequest = { name = null },
+            title = { Text(if (duplicate) (if (ru) "Копия проекта" else "Duplicate project")
+                else (if (ru) "Переименовать" else "Rename")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(name.orEmpty(), { name = it.take(100) }, singleLine = true,
+                        label = { Text(if (ru) "Название" else "Name") })
+                    if (duplicate) Text(if (ru) "Поля токенов будут очищены. Проверьте ключи в исходных файлах перед запуском."
+                        else "Token fields will be cleared. Check credentials in source files before running.")
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    val now = currentMillis()
+                    edit(if (!duplicate) project.copy(name = value) else project.copy(
+                        id = newId(), name = value, createdAt = now, updatedAt = now,
+                        archived = false, starred = false, botToken = "",
+                        botAccounts = project.botAccounts?.map { it.copy(botToken = "") }))
+                    name = null
+                }, enabled = value.isNotBlank() && value != project.name) { Text(if (ru) "Сохранить" else "Save") }
+            },
+            dismissButton = { TextButton({ name = null }) { Text(if (ru) "Отмена" else "Cancel") } }
+        )
+    }
     val colors = MaterialTheme.colorScheme
     Surface(
         open,
@@ -192,6 +223,11 @@ fun StudioProjectRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                @OptIn(kotlin.time.ExperimentalTime::class)
+                val updated = remember(project.updatedAt) {
+                    kotlin.time.Instant.fromEpochMilliseconds(project.updatedAt).toString().substringBefore('T')
+                }
+                Text(updated + " UTC", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 if (project.description.isNotBlank()) Text(
                     project.description,
                     style = MaterialTheme.typography.bodySmall,
@@ -210,6 +246,12 @@ fun StudioProjectRow(
             )
             BotActionMenu(if (ru) "Меню бота" else "Bot menu") { dismiss ->
                 if (edit != null) {
+                    BotActionMenuItem(if (ru) "Переименовать" else "Rename", Icons.Default.Edit) {
+                        dismiss(); duplicate = false; name = project.name
+                    }
+                    BotActionMenuItem(if (ru) "Дублировать" else "Duplicate", Icons.Default.ContentCopy) {
+                        dismiss(); duplicate = true; name = project.name.take(90) + (if (ru) " (копия)" else " (copy)")
+                    }
                     BotActionMenuItem(if (project.starred) (if (ru) "Убрать из избранного" else "Unstar") else (if (ru) "В избранное" else "Star"), Icons.Default.Star) {
                         dismiss(); edit(project.copy(starred = !project.starred))
                     }

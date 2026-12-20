@@ -31,6 +31,7 @@ fun AndroidDashboardScreen(
     onToast: (String) -> Unit
 ) {
     StudioDashboard(
+        back = { close -> androidx.activity.compose.BackHandler(onBack = close) },
         activeIds = runningBots.filterValues { StudioStatus.from(it.status).active }.keys,
         saveProject = { repository.saveProject(it) },
         ru = isRu,
