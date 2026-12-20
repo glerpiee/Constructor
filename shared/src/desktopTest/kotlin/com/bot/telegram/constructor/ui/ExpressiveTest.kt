@@ -66,13 +66,27 @@ class ExpressiveTest {
         onNodeWithTag("project-dialog").assertDoesNotExist()
     }
 
+    @Test fun cancelDuringExpansion() = runDesktopComposeUiTest(390, 844) {
+        setContent { Home() }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        onNodeWithTag("new-bot").performClick()
+        mainClock.advanceTimeBy(128)
+        onNodeWithText("Отмена").performClick()
+        mainClock.advanceTimeBy(416)
+        onNodeWithTag("project-dialog").assertDoesNotExist()
+        onNodeWithTag("operations").performClick()
+        mainClock.advanceTimeBy(512)
+        onNodeWithText("Операции").assertExists()
+    }
+
     @Test fun reviewImport() = runDesktopComposeUiTest(390, 844) {
         setContent { Home() }
         onNodeWithTag("import-tile").performClick()
         onNodeWithText("Вставить код").performClick()
         onNodeWithTag("paste-source").performTextInput("@bot.message_handler(commands=['hello'])\ndef greet(message):\n    bot.reply_to(message, 'Hello')")
         onNodeWithTag("confirm-project").performClick()
-        waitUntil(5000) { onAllNodesWithText("Блоков: ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5000) { onAllNodesWithText("Блоков: ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         capture("import")
     }
 
