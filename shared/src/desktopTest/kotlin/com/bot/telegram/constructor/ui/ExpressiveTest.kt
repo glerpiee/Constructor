@@ -108,6 +108,9 @@ class ExpressiveTest {
         ]""")
         assertEquals(listOf("1.2.10", "v1.2.9"), rows.map { it.tag })
         assertNull(versionParts("1.2.3-beta"))
+        assertEquals(-1, compareRelease("release-1.2.0", "1.2.1"))
+        assertEquals(0, compareRelease("release-1.2.1", "1.2.1"))
+        assertEquals(1, compareRelease("release-1.2.10", "1.2.9"))
     }
 
     @Test fun wiring() {

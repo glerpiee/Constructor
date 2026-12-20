@@ -20,12 +20,22 @@ internal expect suspend fun fetchReleases(): String
 internal data class Release(val tag: String, val date: String, val notes: String)
 
 internal fun versionParts(tag: String): List<Int>? {
-    val parts = tag.removePrefix("v").split('.')
+    val parts = tag.removePrefix("release-").removePrefix("v").split('.')
     if (parts.size !in 2..3) return null
     return (parts.map {
         if (it.isEmpty() || it.any { digit -> digit !in '0'..'9' }) return null
         it.toIntOrNull() ?: return null
     } + 0).take(3)
+}
+
+internal fun compareRelease(tag: String, installed: String): Int? {
+    val candidate = versionParts(tag) ?: return null
+    val current = versionParts(installed) ?: return null
+    for (i in candidate.indices) {
+        val delta = candidate[i].compareTo(current[i])
+        if (delta != 0) return delta
+    }
+    return 0
 }
 
 internal fun stableHistory(raw: String): List<Release> =
@@ -72,15 +82,18 @@ internal fun ReleaseHistory(ru: Boolean, version: String, dismiss: () -> Unit) {
                             BotLogo(Modifier.size(64.dp))
                             Text("Constructor · " + version, style = MaterialTheme.typography.titleMedium)
                             val latest = history?.firstOrNull()
+                            val delta = latest?.let { compareRelease(it.tag, version) }
                             when {
                                 busy -> Working(l("Проверка GitHub", "Checking GitHub"))
                                 history == null -> Text(l("Проверка не удалась. Проверьте соединение.", "Check failed. Check your connection."))
                                 latest == null -> Text(l("Стабильных выпусков нет", "No stable releases"))
-                                versionParts(latest.tag) == versionParts(version) -> Text(l("Установлена новейшая версия", "Up to date"))
+                                delta == 0 -> Text(l("Установлена новейшая версия", "Up to date"))
+                                delta == 1 -> Text(l("Доступна версия ", "Available version ") + latest.tag)
+                                delta == -1 -> Text(l("Установленная версия новее выпуска ", "Installed version is newer than ") + latest.tag)
                                 else -> Text(l("Последний стабильный выпуск ", "Latest stable release ") + latest.tag)
                             }
                             if (!busy && latest != null) {
-                                OutlinedButton({ links.openUri("https://github.com/glerpiee/Constructor/releases/tag/" + latest.tag) }) {
+                                if (delta == 1) OutlinedButton({ links.openUri("https://github.com/glerpiee/Constructor/releases/tag/" + latest.tag) }) {
                                     Text(l("Файлы выпуска на GitHub", "Release files on GitHub"))
                                 }
                                 TextButton({ showNotes = !showNotes }) {
@@ -90,18 +103,18 @@ internal fun ReleaseHistory(ru: Boolean, version: String, dismiss: () -> Unit) {
                         }
                     }
                     if (showNotes) items(history.orEmpty(), key = { it.tag }) { release ->
-                    Card({ expanded = if (expanded == release.tag) null else release.tag }, Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(release.tag + " · " + release.date, style = MaterialTheme.typography.titleSmall)
-                            if (expanded == release.tag) {
-                                Text(release.notes)
-                                TextButton({ links.openUri("https://github.com/glerpiee/Constructor/releases/tag/" + release.tag) }) {
-                                    Text(l("Открыть выпуск", "View release"))
+                        Card({ expanded = if (expanded == release.tag) null else release.tag }, Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(release.tag + " · " + release.date, style = MaterialTheme.typography.titleSmall)
+                                if (expanded == release.tag) {
+                                    Text(release.notes)
+                                    TextButton({ links.openUri("https://github.com/glerpiee/Constructor/releases/tag/" + release.tag) }) {
+                                        Text(l("Открыть выпуск", "View release"))
+                                    }
                                 }
                             }
                         }
                     }
-                }
                 }
                 Button({ busy = true; attempt++ }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Text(l("Проверить обновления", "Check for updates"))
