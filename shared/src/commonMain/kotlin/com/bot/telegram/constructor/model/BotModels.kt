@@ -344,7 +344,9 @@ data class BotProject(
     val customPuzzleTemplates: List<CustomPuzzleTemplate> = emptyList(),
     val customCategories: List<CustomPuzzleCategory> = emptyList(),
     val hotkeyBindings: Map<String, String> = defaultHotkeyBindings(),
-    val schemaVersion: Int = 2
+    val schemaVersion: Int = 2,
+    val starred: Boolean = false,
+    val archived: Boolean = false
 ) {
     fun resolvedBotAccounts(): List<ProjectBotAccount> {
         val current = botAccounts?.filter { it.name.isNotBlank() }.orEmpty()

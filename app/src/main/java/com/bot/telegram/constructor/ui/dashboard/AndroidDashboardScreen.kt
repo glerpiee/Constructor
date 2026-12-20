@@ -31,6 +31,8 @@ fun AndroidDashboardScreen(
     onToast: (String) -> Unit
 ) {
     StudioDashboard(
+        activeIds = runningBots.filterValues { StudioStatus.from(it.status).active }.keys,
+        saveProject = { repository.saveProject(it) },
         ru = isRu,
         projects = projects,
         open = onSelectProject,

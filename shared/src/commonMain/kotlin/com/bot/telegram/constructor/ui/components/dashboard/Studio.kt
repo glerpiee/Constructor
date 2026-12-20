@@ -48,33 +48,6 @@ fun StudioHeader(title: String, showLogo: Boolean = true, actions: @Composable R
     }
 }
 
-@Composable
-fun DashboardHeader(
-    ru: Boolean,
-    create: () -> Unit,
-    importFile: () -> Unit,
-    terminal: () -> Unit,
-    guide: () -> Unit,
-) {
-    val ai = LocalOpenAssistant.current
-    StudioHeader(if (ru) "Боты" else "Bots", showLogo = false) {
-        StudioIconButton(
-            create,
-            Icons.Default.AddCircleOutline,
-            size = 42.dp,
-            variant = BotButtonVariant.Filled,
-            contentDescription = if (ru) "Создать бота" else "New bot",
-        )
-        BotActionMenu(if (ru) "Действия" else "Actions") { dismiss ->
-            BotActionMenuItem(if (ru) "Создать с ИИ" else "Build with AI", Icons.Default.ChatBubbleOutline) { dismiss(); ai(null, AssistantTask.PYTHON) }
-            BotActionMenuItem(if (ru) "Адаптировать с ИИ" else "Adapt with AI", Icons.Default.AccountTree) { dismiss(); ai(null, AssistantTask.IMPORT) }
-            BotActionMenuItem(if (ru) "Импорт проекта" else "Import project", Icons.Default.UploadFile) { dismiss(); importFile() }
-            BotActionMenuItem(if (ru) "Терминал" else "Terminal", Icons.Default.Terminal) { dismiss(); terminal() }
-            BotActionMenuItem(if (ru) "Руководство" else "Guide", Icons.AutoMirrored.Filled.MenuBook) { dismiss(); guide() }
-        }
-    }
-}
-
 enum class StudioStatus(val ru: String, val en: String) {
     STOPPED("Остановлен", "Stopped"),
     STARTING("Запускается", "Starting"),
@@ -182,6 +155,7 @@ fun StudioProjectRow(
     pause: (() -> Unit)? = null,
     resume: (() -> Unit)? = null,
 ) {
+    val edit = LocalProjectEdit.current
     val colors = MaterialTheme.colorScheme
     Surface(
         open,
@@ -226,7 +200,7 @@ fun StudioProjectRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val runDesc = if (state.active) { if (ru) "Остановить" else "Pause" } else if (ru) "Запустить" else "Start"
+            val runDesc = if (state.active) { if (ru) "Остановить" else "Stop" } else if (ru) "Запустить" else "Start"
             BotRunButton(
                 running = state.active,
                 onClick = toggle,
@@ -235,6 +209,14 @@ fun StudioProjectRow(
                 size = 48.dp,
             )
             BotActionMenu(if (ru) "Меню бота" else "Bot menu") { dismiss ->
+                if (edit != null) {
+                    BotActionMenuItem(if (project.starred) (if (ru) "Убрать из избранного" else "Unstar") else (if (ru) "В избранное" else "Star"), Icons.Default.Star) {
+                        dismiss(); edit(project.copy(starred = !project.starred))
+                    }
+                    if (!state.active) BotActionMenuItem(if (project.archived) (if (ru) "Вернуть из архива" else "Restore") else (if (ru) "В архив" else "Archive"), Icons.Default.Archive) {
+                        dismiss(); edit(project.copy(archived = !project.archived))
+                    }
+                }
                 BotActionMenuItem(if (ru) "Редактор" else "Editor", Icons.Default.Edit) { dismiss(); open() }
                 if (state == StudioStatus.RUNNING && pause != null) BotActionMenuItem(if (ru) "Пауза" else "Pause", Icons.Default.Pause) { dismiss(); pause() }
                 if (state == StudioStatus.PAUSED && resume != null) BotActionMenuItem(if (ru) "Продолжить" else "Resume", Icons.Default.PlayArrow) { dismiss(); resume() }
