@@ -47,6 +47,8 @@ fun StudioSettings(
     keepAliveInTray: Boolean? = null,
     onKeepAliveInTrayChange: ((Boolean) -> Unit)? = null,
 ) {
+    var updates by remember { mutableStateOf(false) }
+    if (updates) ReleaseHistory(ru, appVersion) { updates = false }
     fun label(russian: String, english: String) = if (ru) russian else english
     @Composable
     fun Footer(modifier: Modifier = Modifier) {
@@ -56,6 +58,9 @@ fun StudioSettings(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            FilledTonalButton({ updates = true }, Modifier.fillMaxWidth()) {
+                Text(label("Обновления и история изменений", "Updates and release notes"))
+            }
             FilledTonalButton({ links.openUri("https://github.com/glerpiee/Constructor") }, Modifier.fillMaxWidth()) {
                 Text(label("Constructor на GitHub", "Constructor on GitHub"))
             }

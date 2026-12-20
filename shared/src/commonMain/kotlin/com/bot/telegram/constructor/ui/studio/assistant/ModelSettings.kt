@@ -158,6 +158,33 @@ private fun ProfileEditor(ai: AssistantController, edit: ModelProfile, ru: Boole
         val cell = Modifier.width(if (columns == 1) maxWidth else (maxWidth - 12.dp) / 2)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp), maxItemsInEachRow = columns) {
+            if (protocol == Protocol.CHAT) {
+                var presets by remember { mutableStateOf(false) }
+                Box(cell) {
+                    OutlinedButton({ presets = true }, Modifier.fillMaxWidth(), enabled = !waiting) {
+                        Text(l("Выбрать провайдера", "Choose provider"))
+                    }
+                    DropdownMenu(presets, { presets = false }) {
+                        mapOf("OpenAI" to Protocol.CHAT.base,
+                            "OpenRouter" to "https://openrouter.ai/api/v1",
+                            "DeepSeek" to "https://api.deepseek.com/v1",
+                            "Mistral" to "https://api.mistral.ai/v1",
+                            "LM Studio" to "http://127.0.0.1:1234/v1").forEach { (provider, url) ->
+                            DropdownMenuItem(text = { Text(provider) }, onClick = {
+                                presets = false
+                                if (endpoint != url) {
+                                    token = ""
+                                    password = ""
+                                    keep = false
+                                    model = ""
+                                    endpoint = url
+                                    name = provider
+                                }
+                            })
+                        }
+                    }
+                }
+            }
             ProtocolPicker(protocol, ai.desktop, ru, cell) { next ->
                 if (protocol != next) {
                     protocol = next

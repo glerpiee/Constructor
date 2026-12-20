@@ -98,6 +98,17 @@ class ExpressiveTest {
         }
     }
 
+    @Test fun releaseSelection() {
+        val rows = stableHistory("""[
+            {"tag_name":"v1.2.9","draft":false,"prerelease":false},
+            {"tag_name":"1.2.10","draft":false,"prerelease":false},
+            {"tag_name":"4.0","draft":true,"prerelease":false},
+            {"tag_name":"5.0","draft":false,"prerelease":true}
+        ]""")
+        assertEquals(listOf("1.2.10", "v1.2.9"), rows.map { it.tag })
+        assertNull(versionParts("1.2.3-beta"))
+    }
+
     @Test fun wiring() {
         val a = BotBlock(id = "a", yesTargetId = "b", noTargetId = "c")
         val n = BotBlock(id = "n")
