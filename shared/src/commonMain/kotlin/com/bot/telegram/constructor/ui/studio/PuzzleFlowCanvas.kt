@@ -952,7 +952,7 @@ fun PuzzleFlowCanvas(
                     )
 
                     // Стандартный выход ДА / OUT
-                    val yesLabel = if (block.buttonTargets().isNotEmpty()) "↳ " + block.buttonTargets().size else if (hasNoPort) (if (isRu) "ДА" else "YES") else "OUT"
+                    val yesLabel = if (block.buttonTargets().isNotEmpty()) "↳ " + block.buttonTargets().size else if (hasNoPort) (if (isRu) "ДА" else "YES") else if (block.yesTargetId == null && block.nextBlockId == null) "+ OUT" else "OUT"
                     Surface(
                         color = if (block.yesTargetId != null) yesWireColor else MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(1.5.dp, yesWireColor),

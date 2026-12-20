@@ -6,6 +6,9 @@ import androidx.compose.animation.AnimatedContent
 import com.bot.telegram.constructor.ui.components.materialPageTransition
 import com.bot.telegram.constructor.ui.components.motion.LocalReduceMotion
 import androidx.compose.ui.layout.onPlaced
+import com.bot.telegram.constructor.ui.components.motion.ContainerTransform
+import com.bot.telegram.constructor.ui.components.motion.LocalTransformOrigin
+import com.bot.telegram.constructor.ui.components.motion.TransformSource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -113,6 +116,8 @@ fun SmartBuilderWorkspace(
     val visibleBlocks = remember(project.blocks, selectedBotId, accountIds) {
         project.blocksForAccount(selectedBotId, accountIds.firstOrNull())
     }
+    val origin = LocalTransformOrigin.current
+    var port by remember(project.id, selectedBotId) { mutableStateOf<Pair<BotBlock,Boolean>?>(null) }
     var paletteVisible by rememberSaveable(project.id) { mutableStateOf(true) }
     var showTerminal by rememberSaveable(project.id) { mutableStateOf(false) }
     var issueId by rememberSaveable(project.id, selectedBotId) { mutableStateOf<String?>(null) }
@@ -839,6 +844,16 @@ fun SmartBuilderWorkspace(
                                         if (inspectingId != ids.singleOrNull()) inspectingId = null
                                         issueId = ids.singleOrNull()?.takeIf { it in validationErrors }
                                     },
+                                    onPortMenu = { node, negative, rect ->
+                                        if (node.statusOverride == PuzzleNodeStatus.DISABLED) {
+                                            onToast(if (isRu) "Сначала включите блок" else "Enable this block first")
+                                        } else {
+                                            origin.bounds = rect
+                                            origin.active = "port"
+                                            origin.color = androidx.compose.ui.graphics.Color.Unspecified
+                                            port = node to negative
+                                        }
+                                    },
                                     onUpdateBlocks = { updatedVisible, commitUndo ->
                                         val updatedMap = updatedVisible.associateBy { it.id }
                                         val merged = project.blocks.map { updatedMap[it.id] ?: it }
@@ -939,18 +954,21 @@ fun SmartBuilderWorkspace(
                                     }
                                 }
 
-                                if (!isWide) FloatingActionButton(
-                                    onClick = { showMobileCatalogDrawer = !showMobileCatalogDrawer },
-                                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                                ) {
-                                    Icon(Icons.Default.Extension, if (isRu) "Узлы и пазлы" else "Nodes and puzzles")
+                                if (!isWide) TransformSource("library", MaterialTheme.colorScheme.primaryContainer,
+                                    Modifier.align(Alignment.BottomEnd).padding(12.dp), { showMobileCatalogDrawer = true }) { m, click ->
+                                    FloatingActionButton(onClick = click, modifier = m) {
+                                        Icon(Icons.Default.Extension, if (isRu) "Узлы и пазлы" else "Nodes and puzzles")
+                                    }
                                 }
                             }
                         }
                     }
                     if (compact) {
-                        if (catalogOpen) EditorPanelSheet(onDismiss = { showMobileCatalogDrawer = false }) {
-                            palette(Modifier.fillMaxWidth().fillMaxHeight(.86f))
+                        if (catalogOpen) ContainerTransform({ showMobileCatalogDrawer = false }, back = systemBack) { close ->
+                            Column {
+                                TextButton(close) { Text(if (isRu) "Закрыть" else "Close") }
+                                palette(Modifier.fillMaxWidth().weight(1f))
+                            }
                         } else if (selectedBlock != null && selectedBlock.id == inspectingId && !isDraggingOnCanvas) {
                             EditorPanelSheet(onDismiss = closeInspector) { inspector(selectedBlock) }
                         }
@@ -961,6 +979,50 @@ fun SmartBuilderWorkspace(
                         if (selectedBlock != null && (isWide || !catalogOpen)) {
                             Box(Modifier.align(Alignment.TopEnd).width(inspectorWidth).imePadding()) { inspector(selectedBlock) }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    port?.let { (from, negative) ->
+        val linked = if (negative) from.noTargetId else from.yesTargetId ?: from.nextBlockId
+        ContainerTransform({ port = null }, back = systemBack) { close ->
+            Column(Modifier.fillMaxSize().padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(from.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    TextButton(close) { Text(if (isRu) "Закрыть" else "Close") }
+                }
+                if (linked != null) TextButton({
+                    commitBlocks(splice(project.blocks, from.id, negative, null))
+                    port = null
+                }) { Text(if (isRu) "Удалить соединение" else "Disconnect") }
+                Text(if (linked == null) (if (isRu) "Следующий блок" else "Next block")
+                     else (if (isRu) "Вставить перед следующим блоком" else "Insert before next block"),
+                     style = MaterialTheme.typography.titleMedium)
+                val options = remember(project.language) {
+                    BotPuzzleCatalog.allPuzzles.filter { item ->
+                        item.tab != PuzzlePaletteTab.EVENTS &&
+                            (project.language != BotLanguage.CPP || item.createBlock().resolvedActionKind() == BlockActionKind.STANDARD)
+                    }
+                }
+                LazyColumn {
+                    itemsIndexed(options, key = { _, item -> item.id }) { _, item ->
+                        ListItem(headlineContent = { Text(if (isRu) item.titleRu else item.titleEn) },
+                            supportingContent = { Text(if (isRu) item.helpSummaryRu else item.helpSummaryEn) },
+                            modifier = Modifier.clickable {
+                                val source = project.blocks.firstOrNull { it.id == from.id } ?: return@clickable
+                                val x = from.posX + (if (negative) 312f else 0f) * canvasDensity
+                                var y = from.posY + 208f * canvasDensity
+                                while (visibleBlocks.any { kotlin.math.abs(it.posX - x) < 280 * canvasDensity &&
+                                    kotlin.math.abs(it.posY - y) < 180 * canvasDensity }) y += 208f * canvasDensity
+                                val node = item.createBlock().copy(id = newId(), targetBotId = source.targetBotId,
+                                    posX = x, posY = y, command = "", triggerType = TriggerType.TEXT_EXACT, textPattern = "")
+                                commitBlocks(splice(project.blocks, source.id, negative, node))
+                                selectedBlockIds = setOf(node.id)
+                                inspectingId = node.id
+                                port = null
+                            })
                     }
                 }
             }
