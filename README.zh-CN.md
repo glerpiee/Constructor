@@ -1,4 +1,4 @@
-# Constructor Beta 1.2
+# Constructor Beta (1.2)
 
 Constructor 是一个用于创建 Telegram 机器人的可视化工具，包含模拟器、源代码编辑器，以及本地和 VPS 运行能力。
 
