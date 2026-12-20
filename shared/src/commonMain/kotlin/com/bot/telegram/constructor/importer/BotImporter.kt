@@ -5,6 +5,14 @@ import com.bot.telegram.constructor.platform.*
 import com.bot.telegram.constructor.model.*
 
 object BotImporter {
+    private fun sourceNode(path: String, owner: String? = null) = BotBlock(
+        title = "Custom Code · $path", category = BlockCategory.LOGIC,
+        triggerType = TriggerType.TEXT_EXACT, command = "", targetBotId = owner,
+        actionKind = BlockActionKind.CUSTOM_CODE,
+        helpSummary = "Нет распознанного обработчика. Оригинал сохранён в редакторе кода.",
+        customFields = mapOf("sourcePath" to path)
+    )
+
 
     fun detectLanguage(sourceCode: String, fileName: String): BotLanguage {
         val lowerName = fileName.lowercase()
@@ -35,23 +43,7 @@ object BotImporter {
         // 1. Извлекаем блоки (пазлы) из кода
         val extractedBlocks = parseBlocksFromCode(sourceCode, language)
 
-        val finalBlocks = if (extractedBlocks.isNotEmpty()) {
-            extractedBlocks
-        } else {
-            // Если специфических команд не удалось выделить, создаем стартовый блок для безопасной интеграции
-            listOf(
-                BotBlock(
-                    id = newId(),
-                    title = "Точка входа /start",
-                    category = BlockCategory.TRIGGER,
-                    orderIndex = 0,
-                    triggerType = TriggerType.COMMAND,
-                    command = "start",
-                    mediaType = MediaType.TEXT_ONLY,
-                    messageText = "Импортированный бот '$botName' на ${language.title}.\nВсе оригинальные функции сохранены в редакторе кода."
-                )
-            )
-        }
+        val finalBlocks = extractedBlocks.ifEmpty { listOf(sourceNode(safeFileName)) }
 
         // 2. ВАЖНО: сохраняем ВЕСЬ оригинальный код проекта без каких-либо удалений!
         val customFilesMap = mutableMapOf<String, String>()
@@ -103,7 +95,6 @@ object BotImporter {
             Regex("""(?:Command\("([^"]+)"\)|CommandStart\(\))"""),
             // Python aiogram 2.x & Telebot
             Regex("""@(?:dp|bot)\.message_handler\((?:commands=\[['"]([^'"]+)['"]\])?\)"""),
-            Regex("""@(?:router|dp|bot)\.message\(F\.text\s*==\s*["']([^"']+)["']\)"""),
             // JS / TS Telegraf & grammY
             Regex("""bot\.command\(['"]([^'"]+)['"]"""),
             Regex("""bot\.start\("""),
@@ -176,7 +167,7 @@ object BotImporter {
             Regex("""@(?:dp|bot)\.callback_query_handler\(.*?text\s*=\s*["']([^"']+)["']\)"""),
             Regex("""CallbackQueryHandler\(.*?pattern\s*=\s*["']([^"']+)["']\)"""),
             Regex("""bot\.action\(["']([^"']+)["']"""),
-            Regex("""callback_data\s*=\s*["']([^"']+)["']""")
+            Regex("""@\w+\.callback_query_handler\(.*?\.data\s*==\s*["']([^"']+)["']""")
         )
 
         val foundCallbacks = mutableSetOf<String>()
@@ -417,6 +408,7 @@ object BotImporter {
             )
         )
 
+        if (combinedBlocks.isEmpty()) combinedBlocks.add(sourceNode(mainFile, sourceOwner(mainFile, mainCode, finalAccounts)))
         val otherSourceFiles = normalizedFiles.filter { (k, v) ->
             k != mainFile && (k.endsWith(".py") || k.endsWith(".cpp") || k.endsWith(".cc") || k.endsWith(".cxx") || k.endsWith(".c")) &&
                 !v.startsWith("data:base64,") && !k.contains("__init__")
@@ -439,46 +431,18 @@ object BotImporter {
                     }
                 }
             } else {
-                // Если файл содержит вспомогательную логику (config, db, utils) без декораторов — создаем модульный пазл
-                val funcs = Regex("""(?:async\s+)?def\s+([a-zA-Z0-9_]+)\s*\(""").findAll(codeText)
-                    .map { it.groupValues[1] }.take(5).toList()
-                if (funcs.isNotEmpty() || codeText.lines().size > 3) {
-                    val modName = filePath.substringAfterLast("/").substringBeforeLast(".")
-                    combinedBlocks.add(
-                        BotBlock(
-                            id = newId(),
-                            title = "Модуль «$modName»",
-                            category = BlockCategory.LOGIC,
-                            orderIndex = combinedBlocks.size,
-                            triggerType = TriggerType.TEXT_EXACT,
-                            targetBotId = fileDefaultBotId,
-                            mediaType = MediaType.TEXT_ONLY,
-                            messageText = if (funcs.isNotEmpty()) {
-                                "Модуль $filePath: ${funcs.joinToString(", ")}"
-                            } else {
-                                "Конфигурация / логика из $filePath (${codeText.lines().size} строк)"
-                            }
-                        )
-                    )
-                }
+                combinedBlocks.add(sourceNode(filePath, fileDefaultBotId))
             }
         }
 
-        val finalBlocks = if (combinedBlocks.isNotEmpty()) {
-            combinedBlocks
-        } else {
-            listOf(
-                BotBlock(
-                    id = newId(),
-                    title = "Точка входа /start",
-                    category = BlockCategory.TRIGGER,
-                    orderIndex = 0,
-                    triggerType = TriggerType.COMMAND,
-                    command = "start",
-                    mediaType = MediaType.TEXT_ONLY,
-                    messageText = "Импортированный бот '${userBotName ?: "Bot"}' на ${language.title}.\nВсе файлы (${normalizedFiles.size}) распакованы и сохранены в проекте."
-                )
-            )
+        val callbacks = combinedBlocks.filter { it.triggerType == TriggerType.CALLBACK_QUERY }
+            .groupBy { it.targetBotId to it.callbackDataTrigger }
+        val finalBlocks = combinedBlocks.mapIndexed { index, node ->
+            node.copy(orderIndex = index, inlineButtons = node.inlineButtons.map { row -> row.map { button ->
+                val match = callbacks[node.targetBotId to button.value]?.singleOrNull()
+                if (button.type == ButtonActionType.CALLBACK_DATA && match != null)
+                    button.copy(targetBlockId = match.id) else button
+            } })
         }
 
         // Скрипты запуска Termux

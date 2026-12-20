@@ -64,19 +64,26 @@ fun ProjectDialog(
     var saving by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
+    var operation by remember { mutableStateOf<Job?>(null) }
     val enabled = !saving && !loading
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     
     val cs = MaterialTheme.colorScheme
     fun request(block: suspend () -> BotProject) {
-        if (!enabled) return
+        if (loading || saving) return
         loading = true
         failure = null
         selected = null
-        scope.launch {
+        operation = scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { block() }
+                val result = withContext(Dispatchers.IO) {
+                    val parsed = block()
+                    ensureActive()
+                    val report = ProjectSecurityValidator.validateProjectFiles(parsed.customFiles)
+                    require(report.isAllowed) { report.errorMessage.orEmpty() }
+                    parsed.onCanvas(1f)
+                }
                 selected = result
                 title = result.name.take(100)
                 paste = false
@@ -95,12 +102,19 @@ fun ProjectDialog(
         }
     }
     fun submit() {
-        if (!enabled) return
+        if (loading || saving) return
         val imported = importing
         val name = title.trim()
         val source = code
         val preview = selected
         val typed = paste
+        if (imported && typed) {
+            request {
+                val lang = BotImporter.detectLanguage(source, "")
+                BotImporter.importFiles(mapOf(lang.defaultFileName to source), name.ifBlank { "Bot" })
+            }
+            return
+        }
         saving = true
         failure = null
         scope.launch {
@@ -108,10 +122,6 @@ fun ProjectDialog(
                 val result = withContext(Dispatchers.Default) {
                     val project = when {
                         !imported -> newBot(name, token.trim(), language, framework, ru)
-                        typed -> {
-                            val lang = BotImporter.detectLanguage(source, "")
-                            BotImporter.importFiles(mapOf(lang.defaultFileName to source), name.ifBlank { "Bot" })
-                        }
                         else -> requireNotNull(preview).copy(name = name.ifBlank { preview.name })
                     }
                     val validation = ProjectSecurityValidator.validateProjectFiles(project.customFiles)
@@ -157,6 +167,18 @@ fun ProjectDialog(
                                 colors = ListItemDefaults.colors(containerColor = cs.surfaceContainerHighest),
                             )
                         }
+                        selected?.takeIf { !paste }?.let { preview ->
+                            val unknown = preview.blocks.count { it.actionKind == BlockActionKind.CUSTOM_CODE }
+                            Text(l("Блоков: ", "Blocks: ") + preview.blocks.size + "  ·  Custom Code: " + unknown,
+                                style = MaterialTheme.typography.titleSmall)
+                            preview.blocks.take(5).forEach { node ->
+                                Text("• " + node.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (preview.hasCustomCode) Text(l(
+                                "Схема показывает распознанные обработчики. При запуске используется исходный код. Проверьте его перед запуском.",
+                                "The diagram shows recognized handlers. The original source runs. Review it before starting."),
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
                         TextButton({ paste = !paste; failure = null }, enabled = enabled) {
                             Text(if (paste) l("Вернуться к файлам", "Back to files") else l("Вставить код", "Paste source code"))
                         }
@@ -196,13 +218,13 @@ fun ProjectDialog(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically) {
-                    TextButton(close, enabled = !saving) { Text(l("Отмена", "Cancel")) }
+                    TextButton({ operation?.cancel(); close() }, enabled = !saving) { Text(l("Отмена", "Cancel")) }
                     Button(::submit, enabled = enabled && when {
                         !importing -> title.isNotBlank()
                         paste -> code.isNotBlank()
                         else -> selected != null
                     }, modifier = Modifier.testTag("confirm-project")) {
-                        Text(if (importing) l("Импортировать", "Import") else l("Создать", "Create"))
+                        Text(if (importing && paste) l("Анализ", "Analyze") else if (importing) l("Импортировать", "Import") else l("Создать", "Create"))
                     }
                 }
             }
