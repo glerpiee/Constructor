@@ -219,6 +219,33 @@ class ExpressiveTest {
         assertEquals(1, clicks)
     }
 
+    @Test fun communityIcons() = runDesktopComposeUiTest(460, 310) {
+        var dark by mutableStateOf(false)
+        setContent {
+            BotConstructorTheme(darkTheme = dark) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(androidx.compose.ui.unit.Dp(16f))) {
+                        for ((title, icon) in listOf("Канал в Telegram" to CommunityIcons.Telegram,
+                            "Constructor на GitHub" to CommunityIcons.GitHub)) {
+                            ListItem(headlineContent = { Text(title) }, leadingContent = {
+                                Icon(icon, null, Modifier.size(androidx.compose.ui.unit.Dp(20f)))
+                            })
+                        }
+                        Row {
+                            Icon(CommunityIcons.Telegram, null, Modifier.size(androidx.compose.ui.unit.Dp(112f)))
+                            Icon(CommunityIcons.GitHub, null, Modifier.size(androidx.compose.ui.unit.Dp(112f)))
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        capture("icons-light")
+        runOnIdle { dark = true }
+        waitForIdle()
+        capture("icons-dark")
+    }
+
     @Test fun loading() = runDesktopComposeUiTest(390, 180) {
         setContent {
             BotConstructorTheme(darkTheme = false) {

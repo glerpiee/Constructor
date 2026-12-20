@@ -134,8 +134,8 @@ fun StudioSettings(
             Preference(Icons.Default.Restore, label("Восстановить из копии", "Restore workspace"), restore)
         }
         SettingsGroup(label("Сообщество", "Community")) {
-            Preference(Icons.Default.Forum, label("Канал в Telegram", "Telegram channel"), community)
-            Preference(Icons.Default.Code, label("Constructor на GitHub", "Constructor on GitHub"), {
+            Preference(CommunityIcons.Telegram, label("Канал в Telegram", "Telegram channel"), community)
+            Preference(CommunityIcons.GitHub, label("Constructor на GitHub", "Constructor on GitHub"), {
                 links.openUri("https://github.com/glerpiee/Constructor")
             })
         }
