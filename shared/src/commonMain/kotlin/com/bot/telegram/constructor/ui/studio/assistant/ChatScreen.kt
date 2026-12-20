@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.studio.assistant
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -109,7 +110,7 @@ fun ChatScreen(
                 if (project != null && !short) Row(Modifier.padding(vertical = 4.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (bound == null) AssistChip(onClick = { showProjects = true },
                         label = { Text(project.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = { Icon(Icons.Default.SmartToy, null, Modifier.size(18.dp)) })
+                        leadingIcon = { Icon(ConstructorMark, null, Modifier.size(18.dp)) })
                     else Text(project.name, Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                 }
@@ -195,7 +196,7 @@ fun ChatScreen(
     if(showProjects && bound == null) StudioSheet(l("Проект для чата","Chat project"),ru,{showProjects=false}) {
         LazyColumn(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             item { SheetRow(l("Без проекта","No project"),icon=Icons.Default.ChatBubbleOutline,selected=project==null){ ai.selectTask(AssistantTask.ASK,null);showProjects=false } }
-            items(projects, key = { it.id }, contentType = { "bot" }) { p -> SheetRow(p.name,p.language.title, Icons.Default.SmartToy,p.id==project?.id) {
+            items(projects, key = { it.id }, contentType = { "bot" }) { p -> SheetRow(p.name,p.language.title, ConstructorMark,p.id==project?.id) {
                 ai.selectTask(if(task==AssistantTask.BUILD || task==AssistantTask.GRAPH) task else AssistantTask.EDIT,p.id);showProjects=false
             } }
         }
@@ -243,7 +244,7 @@ private fun TaskMenu(
             }
             if (bound == null) {
                 HorizontalDivider()
-                BotActionMenuItem(if (ru) "Выбрать бота" else "Choose bot", Icons.Default.SmartToy) {
+                BotActionMenuItem(if (ru) "Выбрать бота" else "Choose bot", ConstructorMark) {
                     expanded = false
                     chooseProject()
                 }

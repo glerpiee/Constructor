@@ -71,6 +71,8 @@ private enum class DesktopScreenState(val depth: Int) {
 }
 
 fun main(args: Array<String>) {
+    // AWT uses the alpha channel as a macOS menu bar template, adapting to light and dark.
+    if (DesktopPlatform.isMac) System.setProperty("apple.awt.enableTemplateImages", "true")
     val preloadRepo = DesktopRepository()
     if (DesktopPlatform.isMac) {
         System.setProperty("apple.awt.application.appearance", "system")
@@ -198,7 +200,9 @@ fun main(args: Array<String>) {
 
     if (traySupported && (keepAliveInTray || hasActiveBots || !isWindowVisible)) {
         Tray(
-            icon = painterResource("app_icon.png"),
+            icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(
+                com.bot.telegram.constructor.ui.components.ConstructorMark
+            ),
             tooltip = if (isRuState) "Constructor • Активно ботов: $activeRunningCount" else "Constructor • Active bots: $activeRunningCount",
             onAction = { isWindowVisible = true },
             menu = {

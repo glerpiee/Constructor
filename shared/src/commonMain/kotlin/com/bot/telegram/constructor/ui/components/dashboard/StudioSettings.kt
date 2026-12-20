@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.components.dashboard
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -105,7 +106,7 @@ fun StudioSettings(
     @Composable
     fun IntegrationsContent() {
         SettingsGroup(label("Инструменты и среда", "Tools & Runtime")) {
-            Preference(Icons.Default.SmartToy, label("Модели и агенты", "Models and agents"), models)
+            Preference(ConstructorMark, label("Модели и агенты", "Models and agents"), models)
             Preference(Icons.Default.Extension, label("Плагины", "Plugins"), plugins)
             Preference(Icons.Default.Terminal, label("Терминал", "Terminal"), terminal)
             Preference(Icons.Default.Settings, label("Обновление ПО", "Software update"), { updates = true })

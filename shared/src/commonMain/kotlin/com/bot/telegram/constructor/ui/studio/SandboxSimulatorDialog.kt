@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.studio
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -162,7 +163,7 @@ fun InteractiveSandboxDialog(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Science, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                                    Icon(ConstructorMark, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
                                 }
                             }
                             Column {
@@ -268,7 +269,7 @@ fun InteractiveSandboxDialog(
                                     onClick = {
                                         session = session.switchBot(botAcc.id)
                                     },
-                                    leadingIcon = { Icon(Icons.Default.SmartToy, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                                    leadingIcon = { Icon(ConstructorMark, contentDescription = null, modifier = Modifier.size(15.dp)) },
                                     label = {
                                         Text("${botAcc.name}$envHint ($msgCountForBot)", fontSize = 11.5.sp)
                                     },

@@ -369,7 +369,7 @@ fun VpsSetupWizard(
                                         enabled = projects.isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Icon(Icons.Default.SmartToy, null, Modifier.size(18.dp))
+                                        Icon(ConstructorMark, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             selectedProject?.name ?: l("Нет доступных ботов", "No bots available"),
@@ -384,7 +384,7 @@ fun VpsSetupWizard(
                                             DropdownMenuItem(
                                                 text = { Text(project.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                                 onClick = { projectId = project.id; projectMenu = false },
-                                                leadingIcon = { Icon(if (project.id == projectId) Icons.Default.Check else Icons.Default.SmartToy, null) },
+                                                leadingIcon = { Icon(if (project.id == projectId) Icons.Default.Check else ConstructorMark, null) },
                                             )
                                         }
                                     }

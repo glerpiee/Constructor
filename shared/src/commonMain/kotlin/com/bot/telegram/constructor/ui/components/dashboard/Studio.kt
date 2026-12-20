@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.components.dashboard
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -7,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.bot.telegram.constructor.platform.currentMillis
@@ -129,7 +129,7 @@ fun EmptyBots(ru: Boolean, create: () -> Unit, importFile: () -> Unit) {
             modifier = Modifier.size(84.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.SmartToy, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(ConstructorMark, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
         Text(if (ru) "Пока нет ботов" else "No bots yet", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -205,7 +205,7 @@ fun StudioProjectRow(
                 contentAlignment = Alignment.Center,
             ) {
                 if (avatar == null) Icon(
-                    Icons.Outlined.SmartToy,
+                    ConstructorMark,
                     null,
                     tint = if (state.active) colors.onPrimaryContainer else colors.onSurfaceVariant,
                 )

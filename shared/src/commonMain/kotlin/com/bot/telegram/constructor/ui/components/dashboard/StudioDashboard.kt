@@ -1,5 +1,6 @@
 package com.bot.telegram.constructor.ui.components.dashboard
 
+import com.bot.telegram.constructor.ui.components.ConstructorMark
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -123,7 +124,7 @@ fun StudioDashboard(
                                 Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                     Surface(color = cs.primary, shape = StudioGeometry.action) {
-                                        Icon(Icons.Default.SmartToy, null, Modifier.padding(14.dp).size(28.dp))
+                                        Icon(ConstructorMark, null, Modifier.padding(14.dp).size(28.dp))
                                     }
                                     Column(Modifier.weight(1f)) {
                                         Text(l("Новый бот","New bot"), style = MaterialTheme.typography.titleLarge)

@@ -219,6 +219,22 @@ class ExpressiveTest {
         assertEquals(1, clicks)
     }
 
+    @Test fun transparentStatusIcon() = runDesktopComposeUiTest(48, 48) {
+        setContent {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.graphics.vector.rememberVectorPainter(
+                    com.bot.telegram.constructor.ui.components.ConstructorMark),
+                null, Modifier.fillMaxSize()
+            )
+        }
+        waitForIdle()
+        val pixels = onRoot().captureToImage().toAwtImage()
+        assertEquals(0, pixels.getRGB(0, 0) ushr 24)
+        assertEquals(0, pixels.getRGB(24, 16) ushr 24)
+        assertEquals(255, pixels.getRGB(24, 30) ushr 24)
+        capture("status-mark")
+    }
+
     @Test fun communityIcons() = runDesktopComposeUiTest(460, 310) {
         var dark by mutableStateOf(false)
         setContent {

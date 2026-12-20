@@ -22,11 +22,9 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,7 +47,7 @@ import com.bot.telegram.constructor.ui.theme.DockModuleTab
 import com.bot.telegram.constructor.ui.theme.LocalCompactWindow
 
 private fun DockModuleTab.icon(active: Boolean): ImageVector = when (this) {
-    DockModuleTab.BOTS -> if (active) Icons.Rounded.SmartToy else Icons.Outlined.SmartToy
+    DockModuleTab.BOTS -> ConstructorMark
     DockModuleTab.DASHBOARD -> if (active) Icons.Rounded.ChatBubble else Icons.Outlined.ChatBubbleOutline
     DockModuleTab.PLUGINS -> if (active) Icons.Rounded.Extension else Icons.Outlined.Extension
     DockModuleTab.SETTINGS -> if (active) Icons.Rounded.Settings else Icons.Outlined.Settings
