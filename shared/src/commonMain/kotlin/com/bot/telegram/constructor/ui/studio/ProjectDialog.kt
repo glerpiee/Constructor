@@ -182,7 +182,7 @@ fun ProjectDialog(
                         TextButton({ paste = !paste; failure = null }, enabled = enabled) {
                             Text(if (paste) l("Вернуться к файлам", "Back to files") else l("Вставить код", "Paste source code"))
                         }
-                        if (paste) OutlinedTextField(code, { code = it.take(1_000_000) }, Modifier.fillMaxWidth(), enabled,
+                        if (paste) OutlinedTextField(code, { code = it.take(1_000_000) }, Modifier.fillMaxWidth().testTag("paste-source"), enabled,
                             label = { Text("Python / C++") }, minLines = 3, maxLines = 7)
                     }
                     if (!importing || selected != null || paste) {

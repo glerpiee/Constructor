@@ -74,7 +74,8 @@ fun InteractiveSandboxDialog(
             if (id != null && id != session.activeBotId) session = session.switchBot(id)
         }
     }
-    var inputText by remember { mutableStateOf("") }
+    var lastInput by remember(project.id, session.activeBotId) { mutableStateOf("") }
+    var inputText by remember(project.id, session.activeBotId) { mutableStateOf("") }
     var showDbInspector by remember { mutableStateOf(false) }
     var mediaError by remember { mutableStateOf<String?>(null) }
     var showMediaAttachBar by remember { mutableStateOf(false) }
@@ -125,6 +126,7 @@ fun InteractiveSandboxDialog(
     fun sendText() {
         val text = inputText.trim()
         if (text.isNotEmpty()) {
+            lastInput = text
             inputText = ""
             session = BotSandboxEngine.sendUserText(project, session, text)
         }
@@ -238,6 +240,20 @@ fun InteractiveSandboxDialog(
                                     )
                                 }
                                 DropdownMenu(expanded = showSimMenu, onDismissRequest = { showSimMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (isRu) "Повторить сообщение" else "Repeat message") },
+                                        enabled = lastInput.isNotBlank(),
+                                        onClick = { showSimMenu = false; inputText = lastInput; sendText() }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (isRu) "Начать сессию заново" else "Restart session") },
+                                        onClick = {
+                                            showSimMenu = false
+                                            inputText = ""
+                                            lastInput = ""
+                                            session = BotSandboxEngine.createInitialSession(project).switchBot(session.activeBotId)
+                                        }
+                                    )
                                     if (hasWebApp) DropdownMenuItem(
                                         text = { Text(if (showWebAppPreview) (if (isRu) "Скрыть WebApp" else "Hide WebApp") else "WebApp") },
                                         leadingIcon = { Icon(Icons.Default.Language, null) },
