@@ -50,11 +50,15 @@ fun StudioSettings(
     fun label(russian: String, english: String) = if (ru) russian else english
     @Composable
     fun Footer(modifier: Modifier = Modifier) {
+        val links = androidx.compose.ui.platform.LocalUriHandler.current
         Column(
             modifier.fillMaxWidth().padding(top = 10.dp, bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            FilledTonalButton({ links.openUri("https://github.com/glerpiee/Constructor") }, Modifier.fillMaxWidth()) {
+                Text(label("Constructor на GitHub", "Constructor on GitHub"))
+            }
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.primaryContainer,

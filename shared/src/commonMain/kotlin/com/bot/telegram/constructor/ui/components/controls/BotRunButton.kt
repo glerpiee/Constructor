@@ -33,6 +33,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -87,32 +88,18 @@ fun BotRunButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     size: Dp = 48.dp,
+    starting: Boolean = false,
 ) {
     val reduced = LocalReduceMotion.current
     val colors = MaterialTheme.colorScheme
-    val transition = rememberInfiniteTransition(label = "Bot power shape")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (running) 3200 else 9000, easing = LinearEasing),
-        ),
-        label = "Shape rotation",
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (running) 720 else 1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "Shape pulse",
-    )
-    val morph by animateFloatAsState(
-        targetValue = if (running) 0.07f else 0f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 380f),
-        label = "Shape morph",
-    )
+    val phase = if (starting && !reduced) {
+        val transition = rememberInfiniteTransition(label = "Startup")
+        val angle by transition.animateFloat(0f, 360f,
+            infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "Starting bot")
+        angle
+    } else 0f
+    val morph by animateFloatAsState(if (starting && !reduced) .075f else 0f,
+        spring(dampingRatio = .8f, stiffness = 210f), label = "Startup shape")
     val container by animateColorAsState(
         targetValue = if (running) colors.primary else colors.primaryContainer,
         animationSpec = tween(260),
@@ -130,9 +117,9 @@ fun BotRunButton(
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 620f),
         label = "Press scale",
     )
-    val shape = if (running) androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    val shape = if (starting) WavyBlobShape(phase, amplitude = morph) else if (running) androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
     else androidx.compose.foundation.shape.CircleShape
-    val scale = (if (reduced) 1f else if (running) pulse else 1f) * pressScale
+    val scale = if (reduced) 1f else pressScale
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -148,7 +135,7 @@ fun BotRunButton(
     ) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Icon(
-                if (running) Icons.Default.Pause else Icons.Default.PlayArrow,
+                if (starting) Icons.Default.HourglassEmpty else if (running) Icons.Default.Pause else Icons.Default.PlayArrow,
                 contentDescription = null,
                 modifier = Modifier.size(size * 0.46f),
                 tint = content,

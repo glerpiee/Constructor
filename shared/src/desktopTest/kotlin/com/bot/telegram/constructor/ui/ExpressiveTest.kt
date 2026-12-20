@@ -50,12 +50,12 @@ class ExpressiveTest {
         setContent { Home() }
         waitForIdle()
         mainClock.autoAdvance = false
-        onNodeWithTag("new-bot").performClick()
+        onNodeWithTag("create-tile").performClick()
         repeat(16) {
             mainClock.advanceTimeBy(32)
             capture("motion/$it")
             if (it == 5) assertTrue(onNodeWithTag("transform-surface", true)
-                .fetchSemanticsNode().boundsInRoot.width in 53f..389f)
+                .fetchSemanticsNode().boundsInRoot.height in 105f..843f)
         }
         capture("create")
         onNodeWithText("Отмена").performClick()
@@ -70,7 +70,7 @@ class ExpressiveTest {
         setContent { Home() }
         waitForIdle()
         mainClock.autoAdvance = false
-        onNodeWithTag("new-bot").performClick()
+        onNodeWithTag("create-tile").performClick()
         mainClock.advanceTimeBy(128)
         onNodeWithText("Отмена").performClick()
         mainClock.advanceTimeBy(416)

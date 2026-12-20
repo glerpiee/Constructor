@@ -14,7 +14,11 @@ import com.bot.telegram.constructor.model.BotProject
 import com.bot.telegram.constructor.ui.components.ProjectSearchFilterRow
 
 import androidx.compose.foundation.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,7 +36,11 @@ internal val LocalProjectEdit = staticCompositionLocalOf<((BotProject) -> Unit)?
 @Composable
 private fun Tile(title: String, glyph: ImageVector, tint: Color, ink: Color, modifier: Modifier,
                  click: () -> Unit) {
-    Surface(click, modifier.heightIn(min = 88.dp), shape = StudioGeometry.tile, color = tint, contentColor = ink) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by animateDpAsState(if (pressed && !LocalReduceMotion.current) 14.dp else 28.dp,
+        spring(dampingRatio = .78f, stiffness = 650f), label = "Tile corners")
+    Surface(click, modifier.heightIn(min = 92.dp), interactionSource = interaction, shape = RoundedCornerShape(radius), color = tint, contentColor = ink) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(glyph, null)
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -103,11 +111,7 @@ fun StudioDashboard(
                             }) { Icon(Icons.Default.History, l("Операции","Operations")) }
                         }
                     }
-                    TransformSource("quick", cs.primary, Modifier.size(52.dp), create) { m, click ->
-                        FilledIconButton(click, m.testTag("new-bot"), shape = CircleShape) {
-                            Icon(Icons.Default.Add, l("Создать бота","Create bot"))
-                        }
-                    }
+
                 }
             }
             item {
@@ -124,7 +128,7 @@ fun StudioDashboard(
                                         Text(l("Новый бот","New bot"), style = MaterialTheme.typography.titleLarge)
                                         Text("Telegram  ·  Python / C++", style = MaterialTheme.typography.bodyMedium)
                                     }
-                                    Icon(Icons.Default.Add, null)
+                                    Icon(Icons.Default.ArrowForward, null)
                                 }
                             }
                         }
@@ -154,13 +158,7 @@ fun StudioDashboard(
                     actions(Modifier.weight(1.15f)); tools(Modifier.weight(1f))
                 } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     actions(Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Tile(l("Создать с ИИ","Build with AI"), Icons.Default.AutoAwesome, cs.tertiaryContainer,
-                            cs.onTertiaryContainer,Modifier.weight(1f)) { ai(null, AssistantTask.PYTHON) }
-                        Tile(l("Терминал","Terminal"), Icons.Default.Terminal, cs.surfaceContainerHigh, cs.onSurface,
-                            Modifier.weight(1f), terminal)
-                    }
-                    TextButton({ ai(null, AssistantTask.IMPORT) }) { Text(l("Адаптировать с ИИ","Adapt with AI")) }
+                    tools(Modifier.fillMaxWidth())
                 }
             }
             item {

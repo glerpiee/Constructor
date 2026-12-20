@@ -64,6 +64,7 @@ fun rememberBotWindowSizeClass(maxWidth: Dp): BotWindowSizeClass = when {
 }
 
 object StudioMotion {
+    const val widthLead = .35f
     const val press = 110
     const val reveal = 160
     const val morph = 260

@@ -238,6 +238,7 @@ fun StudioProjectRow(
             }
             val runDesc = if (state.active) { if (ru) "Остановить" else "Stop" } else if (ru) "Запустить" else "Start"
             BotRunButton(
+                starting = state == StudioStatus.STARTING,
                 running = state.active,
                 onClick = toggle,
                 enabled = state != StudioStatus.STARTING,

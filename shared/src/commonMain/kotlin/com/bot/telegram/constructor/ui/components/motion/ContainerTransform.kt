@@ -46,8 +46,13 @@ fun TransformSource(key: String, color: Color, modifier: Modifier = Modifier,
     }
 }
 
-fun transformBounds(start: Rect, end: Rect, fraction: Float): Rect =
-    androidx.compose.ui.geometry.lerp(start, end, fraction.coerceIn(0f, 1f))
+fun transformBounds(start: Rect, end: Rect, fraction: Float): Rect {
+    val p = fraction.coerceIn(0f, 1f)
+    val horizontal = p + StudioMotion.widthLead * p * (1f - p)
+    val x = androidx.compose.ui.geometry.lerp(start, end, horizontal)
+    val y = androidx.compose.ui.geometry.lerp(start, end, p)
+    return Rect(x.left, y.top, x.right, y.bottom)
+}
 
 /** One window-space surface. Only its clip and position change; the form keeps its final constraints. */
 @Composable
