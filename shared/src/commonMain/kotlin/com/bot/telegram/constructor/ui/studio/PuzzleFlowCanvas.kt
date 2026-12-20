@@ -1,6 +1,12 @@
 package com.bot.telegram.constructor.ui.studio
 
 import com.bot.telegram.constructor.model.flowProblems
+import com.bot.telegram.constructor.ui.components.tokens.StudioGeometry
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Rect
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
@@ -241,11 +247,14 @@ fun PuzzleFlowCanvas(
     onDuplicateSelected: () -> Unit = {},
     onDeleteSelected: () -> Unit = {},
     onOpenInspectorTab: (String, Int) -> Unit = { _, _ -> },
+    onPortMenu: (BotBlock, Boolean, Rect) -> Unit = { _, _, _ -> },
     onOpenCreateBlankPuzzle: () -> Unit = {},
     onOpenCanvasSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val openPort by rememberUpdatedState(onPortMenu)
     val positionedBlocks = remember(blocks, density.density) { layoutGraph(blocks, density.density) }
     val stepNumbers = remember(positionedBlocks) { computeScenarioStepNumbers(positionedBlocks) }
     val cardWidthPx = with(density) { 268.dp.toPx() }
@@ -312,10 +321,13 @@ fun PuzzleFlowCanvas(
         return Offset(p.x + cardWidthPx / 2f, p.y)
     }
 
-    fun nearestInput(source: String, point: Offset) = blocksState.asSequence()
-        .filter { it.id != source }
+    fun nearestInput(source: String, point: Offset): BotBlock? {
+        val from = blocksState.firstOrNull { it.id == source } ?: return null
+        return blocksState.asSequence().filter { target -> canWire(from, target) }
         .minByOrNull { (inPortPos(it) - point).getDistanceSquared() }
         ?.takeIf { (inPortPos(it) - point).getDistance() * cameraCtrl.zoom < snapThresholdPx }
+
+    }
 
     fun yesOutPortPos(b: BotBlock): Offset {
         val p = blockPos(b)
@@ -531,7 +543,13 @@ fun PuzzleFlowCanvas(
                             pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f) else null
                         )
                     )
-                    drawCircle(color = color, radius = 4.5.dp.toPx() * cz, center = p2)
+                    val tip = (7.dp.toPx() * cz).coerceIn(4f, 11f)
+                    drawPath(Path().apply {
+                        moveTo(p2.x,p2.y)
+                        lineTo(p2.x-tip,p2.y-2*tip)
+                        lineTo(p2.x+tip,p2.y-2*tip)
+                        close()
+                    }, color)
                 }
 
 
@@ -692,6 +710,8 @@ fun PuzzleFlowCanvas(
                     isSelected || hasFocus -> primaryColor
                     else -> MaterialTheme.colorScheme.outlineVariant
                 }
+                var yesBounds by remember(block.id) { mutableStateOf(Rect.Zero) }
+                var noBounds by remember(block.id) { mutableStateOf(Rect.Zero) }
                 val hasNoPort = block.actionKind == BlockActionKind.CHECK_SUBSCRIPTION ||
                     block.conditionVar.isNotBlank() ||
                     block.resolvedPaletteTab() == PuzzlePaletteTab.LOGIC_MEMORY
@@ -712,7 +732,12 @@ fun PuzzleFlowCanvas(
                         .width(268.dp)
                 ) {
                     Surface(
-                        shape = MaterialTheme.shapes.large,
+                        shape = when {
+                            hasNoPort -> StudioGeometry.branch
+                            block.category == BlockCategory.TRIGGER -> StudioGeometry.trigger
+                            block.category == BlockCategory.MESSAGE -> StudioGeometry.action
+                            else -> StudioGeometry.tile
+                        },
                         color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(if (isSelected || isActiveSim || hasFocus) 2.dp else 1.dp, borderColor),
                         shadowElevation = if (isDraggingThis) 3.dp else 0.dp,
@@ -812,7 +837,7 @@ fun PuzzleFlowCanvas(
                                     if (dragged != null && dragOriginPositions.size == 1) {
                                         val myIn = inPortPos(dragged)
                                         val cand = blocksState.asSequence()
-                                            .filter { it.id != dragged.id && it.yesTargetId == null && it.nextBlockId == null }
+                                            .filter { canWire(it, dragged) && it.yesTargetId == null && it.nextBlockId == null }
                                             .minByOrNull { (yesOutPortPos(it) - myIn).getDistanceSquared() }
                                             ?.takeIf { (yesOutPortPos(it) - myIn).getDistance() * cameraCtrl.zoom < snapThresholdPx }
                                         snapCardCandidate = cand?.let { it.id to dragged.id }
@@ -918,7 +943,7 @@ fun PuzzleFlowCanvas(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .offset(y = (-8).dp)
-                            .size(16.dp)
+                            .size(if (wireDrag?.snappedTargetId == block.id) 28.dp else 16.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surface)
                             .padding(2.dp)
@@ -934,20 +959,12 @@ fun PuzzleFlowCanvas(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .offset(x = if (hasNoPort) 64.dp else 110.dp, y = 10.dp)
-                            .sizeIn(minWidth = 48.dp, minHeight = 32.dp)
-                                .pointerInput(block.id, block.yesTargetId, block.nextBlockId) {
-                                detectTapGestures(
-                                    onTap = {
-                                        if (block.yesTargetId != null || block.nextBlockId != null) {
-                                            onUpdateBlocksState(
-                                                blocksState.map {
-                                                    if (it.id == block.id) it.copy(yesTargetId = null, nextBlockId = null) else it
-                                                },
-                                                true
-                                            )
-                                        }
-                                    }
-                                )
+                            .sizeIn(minWidth = 48.dp, minHeight = 44.dp)
+                                .onGloballyPositioned { yesBounds = it.boundsInRoot() }
+                            .pointerInput(block.id, block.yesTargetId, block.nextBlockId) {
+                                detectTapGestures(onTap = {
+                                    blocksState.firstOrNull { it.id == block.id }?.let { openPort(it, false, yesBounds) }
+                                })
                             }
                             .pointerInput(block.id) {
                                 detectDragGestures(
@@ -957,7 +974,7 @@ fun PuzzleFlowCanvas(
                                     },
                                     onDragEnd = {
                                         wireDrag?.snappedTargetId?.let { tid ->
-                                            onUpdateBlocksState(blocksState.map { if (it.id == block.id) it.copy(yesTargetId = tid) else it }, true)
+                                            onUpdateBlocksState(blocksState.map { if (it.id == block.id) it.copy(yesTargetId = tid, nextBlockId = null) else it }, true)
                                         }
                                         wireDrag = null
                                         onDraggingStateChangeState(false)
@@ -968,6 +985,7 @@ fun PuzzleFlowCanvas(
                                     val prev = wireDrag ?: return@detectDragGestures
                                     val nextPos = prev.currentWorldPos + dragAmount
                                     val snap = nearestInput(block.id, nextPos)
+                                    if (snap != null && prev.snappedTargetId != snap.id) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     wireDrag = prev.copy(currentWorldPos = nextPos, snappedTargetId = snap?.id)
                                 }
                             }
@@ -988,17 +1006,14 @@ fun PuzzleFlowCanvas(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .offset(x = (-42).dp, y = 10.dp)
-                                .sizeIn(minWidth = 48.dp, minHeight = 32.dp)
-                                .pointerInput(block.id, block.noTargetId) {
-                                    detectTapGestures(
-                                        onTap = {
-                                            if (block.noTargetId != null) {
-                                                onUpdateBlocksState(blocksState.map { if (it.id == block.id) it.copy(noTargetId = null) else it }, true)
-                                            }
-                                        }
-                                    )
-                                }
-                                .pointerInput(block.id) {
+                                .sizeIn(minWidth = 48.dp, minHeight = 44.dp)
+                                .onGloballyPositioned { noBounds = it.boundsInRoot() }
+                            .pointerInput(block.id, block.noTargetId) {
+                                detectTapGestures(onTap = {
+                                    blocksState.firstOrNull { it.id == block.id }?.let { openPort(it, true, noBounds) }
+                                })
+                            }
+                            .pointerInput(block.id) {
                                     detectDragGestures(
                                         onDragStart = {
                                             wireDrag = ActiveWireDrag(block.id, WirePortKind.NO_OUT, null, noOutPortPos(block))
@@ -1017,6 +1032,7 @@ fun PuzzleFlowCanvas(
                                         val prev = wireDrag ?: return@detectDragGestures
                                         val nextPos = prev.currentWorldPos + dragAmount
                                         val snap = nearestInput(block.id, nextPos)
+                                    if (snap != null && prev.snappedTargetId != snap.id) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         wireDrag = prev.copy(currentWorldPos = nextPos, snappedTargetId = snap?.id)
                                     }
                                 }
@@ -1040,7 +1056,7 @@ fun PuzzleFlowCanvas(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .offset(x = (24 + pIdx * 54).dp, y = 26.dp)
-                                .sizeIn(minWidth = 48.dp, minHeight = 32.dp)
+                                .sizeIn(minWidth = 48.dp, minHeight = 44.dp)
                                 .pointerInput(block.id, port.id, linked) {
                                     detectTapGestures(
                                         onTap = {
@@ -1078,6 +1094,7 @@ fun PuzzleFlowCanvas(
                                         val prev = wireDrag ?: return@detectDragGestures
                                         val nextPos = prev.currentWorldPos + dragAmount
                                         val snap = nearestInput(block.id, nextPos)
+                                    if (snap != null && prev.snappedTargetId != snap.id) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         wireDrag = prev.copy(currentWorldPos = nextPos, snappedTargetId = snap?.id)
                                     }
                                 }
